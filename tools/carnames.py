@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Builds the replacement table of gta6-carnames from data/vehicles.csv and data/makes.csv.
+
+  python tools/carnames.py hashes [--dump en-US.tsv]
+      Recomputes the label hashes in both CSV files. With --dump (the public English text dump
+      of the game, psviethoa/gta6-text-lang - not part of this repository) it also checks every
+      hash against the dump and fills extra_hashes: further labels that carry exactly the same
+      text and whose names nobody knows.
+
+  python tools/carnames.py gen [--level high|medium|low] [--mismatch keep|prefix|skip]
+      Writes payload/names.h (for the probe: every row, whatever its level) and
+      build/names.bin (for the installer: only rows of the chosen level and better),
+      and prints what the table costs.
+
+  python tools/carnames.py selftest
+
+The hash is the game's own: joaat over the bytes, with A-Z lowered and '\\' turned into '/'
+(the 256-byte table at RVA 0x9EB82D0 of eboot.bin 01.002.001 does exactly that and nothing
+else, so non-ASCII bytes are hashed as they are).
+"""
+import argparse
+import collections
+import csv
+import os
+import re
+import struct
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VEHICLES = os.path.join(ROOT, "data", "vehicles.csv")
+MAKES = os.path.join(ROOT, "data", "makes.csv")
+NAMES_H = os.path.join(ROOT, "payload", "names.h")
+NAMES_BIN = os.path.join(ROOT, "build", "names.bin")
+
+LEVELS = {"high": 0, "medium": 1, "low": 2}
+KIND_NAME, KIND_MAKE, KIND_PROG = 0, 1, 2
+# Tables of the dump that hold interface text for vehicles. Extra hashes are only taken from
+# these, so a mission line that happens to read "Bravado" is left alone.
+UI_TABLES = {("core", "0898"), ("core", "0922"), ("core", "0924")}
+# A name that occurs more often than this is a word, not a name ("Trailer", "Bus").
+MAX_SAME_TEXT = 6
+# Free bss gap the installer could keep longer strings in (docs/design.md).
+POOL_BYTES = 0x930
+
+
+def joaat(text):
+    h = 0
+    for b in text.encode("utf-8"):
+        if 0x41 <= b <= 0x5A:
+            b += 0x20
+        elif b == 0x5C:
+            b = 0x2F
+        h = (h + b) & 0xFFFFFFFF
+        h = (h + (h << 10)) & 0xFFFFFFFF
+        h ^= h >> 6
+    h = (h + (h << 3)) & 0xFFFFFFFF
+    h ^= h >> 11
+    h = (h + (h << 15)) & 0xFFFFFFFF
+    return h
+
+
+def hx(h):
+    return "%08x" % h
+
+
+def read_csv(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        r = csv.DictReader(f)
+        return r.fieldnames, list(r)
+
+
+def write_csv(path, fields, rows):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def make_label(make):
+    """The label of a make is its name without spaces and hyphens: 'Del Perro' -> 'delperro'."""
+    return re.sub(r"[ \-]", "", make).lower()
+
+
+def prog_text(make, name):
+    """The text of PROG_VEHICLES_<MODEL>: make and name, a leading year stays in front."""
+    m = re.match(r"^('\d\d) (.+)$", name)
+    if not make:
+        return name
+    return "%s %s %s" % (m.group(1), make, m.group(2)) if m else "%s %s" % (make, name)
+
+
+def clean_model(real_model):
+    """'Camaro (6th gen)' -> 'Camaro', '1967 Mustang' -> 'Mustang': brackets and model years
+    are remarks for the reader of the list, not part of the name on screen."""
+    name = re.sub(r"\s*\([^)]*\)", "", real_model)
+    name = re.sub(r"^(19|20)\d\d(\s*[-–]\s*\d\d(\d\d)?)?\+?\s+", "", name.strip())
+    return name.strip()
+
+
+def load_dump(path):
+    by_hash = collections.defaultdict(list)
+    by_text = collections.defaultdict(list)
+    with open(path, encoding="utf-8", newline="") as f:
+        r = csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        head = next(r)
+        col = {n: i for i, n in enumerate(head)}
+        for x in r:
+            row = (x[col["group"]], x[col["table"]], x[col["hash"]], x[col["text"]])
+            by_hash[row[2]].append(row)
+            if (row[0], row[1]) in UI_TABLES:
+                by_text[row[3]].append(row)
+    return by_hash, by_text
+
+
+def extra_for(text, known, by_text):
+    """Hashes in the interface tables with exactly this text that are not known yet."""
+    same = by_text.get(text, [])
+    if not text or len(same) > MAX_SAME_TEXT:
+        return []
+    return sorted({r[2] for r in same} - set(known))
+
+
+def cmd_hashes(args):
+    vf, vehicles = read_csv(VEHICLES)
+    mf, makes = read_csv(MAKES)
+    dump = load_dump(args.dump) if args.dump else None
+    stats = collections.Counter()
+    make_names = {m["game_make"] for m in makes}
+
+    for v in vehicles:
+        key = v["model_key"]
+        v["name_hash"] = hx(joaat(key))
+        v["spec_hash"] = hx(joaat("vehiclespec_%s_base_spec_item" % key))
+        v["prog_hash"] = hx(joaat("prog_vehicles_%s" % key))
+        if not dump:
+            continue
+        by_hash, by_text = dump
+        name = v["game_name"]
+        for col, want in (("name_hash", name), ("spec_hash", name),
+                          ("prog_hash", v.get("prog_text") or prog_text(v["game_make"], name))):
+            texts = [r[3] for r in by_hash.get(v[col], [])]
+            if not texts:
+                stats[col + " absent"] += 1
+                v[col] = ""                     # the label does not exist for this model
+            elif want in texts:
+                stats[col + " ok"] += 1
+            else:
+                stats[col + " other text"] += 1
+                if col == "prog_hash":
+                    v["prog_text"] = texts[0]   # keep what the game really says
+                elif col == "spec_hash":
+                    v["spec_text"] = texts[0]   # a second name: 'Airboat 09' for the Airgator
+                else:
+                    print("  %s %s: dump has %r, CSV says %r" % (key, col, texts[0], want))
+        known = [v["name_hash"], v["spec_hash"], v["prog_hash"]]
+        # A model that is called like a make ('Seashark') shares its text with the make's
+        # entries; nobody can tell those apart by text, so it gets no extra hashes.
+        v["extra_hashes"] = "" if name in make_names else " ".join(extra_for(name, known, by_text))
+
+    for m in makes:
+        m["label_hash"] = hx(joaat(make_label(m["game_make"])))
+        if not dump:
+            continue
+        by_hash, by_text = dump
+        texts = [r[3] for r in by_hash.get(m["label_hash"], [])]
+        if m["game_make"] in texts:
+            stats["make label ok"] += 1
+        else:
+            stats["make label not at joaat(make)"] += 1
+            m["label_hash"] = ""
+        m["extra_hashes"] = " ".join(extra_for(m["game_make"], [m["label_hash"]], by_text))
+
+    write_csv(VEHICLES, vf, vehicles)
+    write_csv(MAKES, mf, makes)
+    print("%d vehicles, %d makes written" % (len(vehicles), len(makes)))
+    for k in sorted(stats):
+        print("  %-34s %d" % (k, stats[k]))
+
+
+def build_rows(mismatch):
+    """Every replacement as (hash, kind, level, was, now), one per hash."""
+    _, vehicles = read_csv(VEHICLES)
+    _, makes = read_csv(MAKES)
+    real_of = {m["game_make"]: m for m in makes}
+    rows, skipped = [], collections.Counter()
+
+    for m in makes:
+        if not m["real_make"]:
+            skipped["make without a real brand"] += 1
+            continue
+        level = LEVELS[m["confidence"]]
+        for n, h in enumerate([m["label_hash"]] + m["extra_hashes"].split()):
+            if h:
+                rows.append((int(h, 16), KIND_MAKE, level, m["game_make"], m["real_make"], n > 0))
+
+    for v in vehicles:
+        model = v.get("display") or clean_model(v["real_model"])   # "display" overrides by hand
+        if not model or not v["real_make"]:
+            skipped["vehicle without a real model"] += 1
+            continue
+        level = LEVELS[v["confidence"]]
+        brand = real_of.get(v["game_make"], {}).get("real_make", "")
+        differs = bool(brand) and brand != v["real_make"]
+        if differs and mismatch == "skip":
+            skipped["vehicle of another brand than its make"] += 1
+            continue
+        # The make is one text for all its cars. A car of another brand would read
+        # "Cadillac Riviera"; "prefix" makes that "Cadillac Buick Riviera" at least honest.
+        name = "%s %s" % (v["real_make"], model) if differs and mismatch == "prefix" else model
+        game = v["game_name"]
+        if game in real_of:
+            # Called like a make: joaat(model) IS the make's label. The make row decides it.
+            skipped["model name that is also a make name (make+model text still replaced)"] += 1
+        else:
+            for n, h in enumerate([v["name_hash"]] + v["extra_hashes"].split()):
+                if h:
+                    rows.append((int(h, 16), KIND_NAME, level, game, name, n > 0))
+        if v["spec_hash"] and (game not in real_of or v.get("spec_text")):
+            rows.append((int(v["spec_hash"], 16), KIND_NAME, level, v.get("spec_text") or game, name, False))
+        if v["prog_hash"]:
+            was = v.get("prog_text") or prog_text(v["game_make"], game)
+            rows.append((int(v["prog_hash"], 16), KIND_PROG, level, was,
+                         "%s %s" % (v["real_make"], model), False))
+
+    # One hash, one answer. Two rows for the same hash with different texts are an error in
+    # the data; the same text twice is just a duplicate.
+    # A hash that is known by its label beats the same hash found by text only (r[5]).
+    seen, clashes = {}, []
+    for r in sorted(rows, key=lambda r: (r[0], r[5], r[1:5])):
+        old = seen.get(r[0])
+        if old is None:
+            seen[r[0]] = r
+        elif old[3:5] != r[3:5] and not r[5]:
+            clashes.append((old, r))
+    return [r[:5] for r in sorted(seen.values())], skipped, clashes
+
+
+def c_string(s):
+    out = []
+    for b in s.encode("utf-8"):
+        if b in (0x22, 0x5C):
+            out.append("\\" + chr(b))
+        elif 0x20 <= b < 0x7F:
+            out.append(chr(b))
+        else:
+            out.append('\\x%02x""' % b)      # "" ends the escape before a following hex digit
+    return '"' + "".join(out) + '"'
+
+
+def cmd_gen(args):
+    # The probe gets every row there is; it only reads, and a row too many costs nothing.
+    every, _, clashes = build_rows("keep")
+    rows, skipped, more = build_rows(args.mismatch)
+    clashes += more
+    for a, b in clashes:
+        print("CLASH %08x: %r -> %r  and  %r -> %r" % (a[0], a[3], a[4], b[3], b[4]))
+    if clashes:
+        sys.exit("fix the data first: %d hashes have two different answers" % len(clashes))
+
+    os.makedirs(os.path.dirname(NAMES_BIN), exist_ok=True)
+    with open(NAMES_H, "w", encoding="utf-8", newline="\n") as f:
+        f.write("/* Generated by tools/carnames.py gen from the CSV files in data - do not edit by hand.\n"
+                " * Every row of the data, whatever its level: the probe only reads. */\n"
+                "#ifndef NAMES_H\n#define NAMES_H\n#include <stddef.h>\n#include <stdint.h>\n"
+                "struct name_row {\n"
+                "    uint32_t hash;      /* joaat of the label */\n"
+                "    uint8_t  kind;      /* 0 model name, 1 make, 2 make and model in one text */\n"
+                "    uint8_t  level;     /* 0 high, 1 medium, 2 low */\n"
+                "    const char *was;    /* the text the game is expected to have */\n"
+                "    const char *now;    /* the text the mod would put there */\n"
+                "};\n"
+                "static const struct name_row NAMES[] = {\n")
+        for h, kind, level, was, now in every:
+            f.write("    {0x%08xu, %d, %d, %s, %s},\n" % (h, kind, level, c_string(was), c_string(now)))
+        f.write("};\n#define NAMES_COUNT (sizeof(NAMES) / sizeof(NAMES[0]))\n#endif\n")
+
+    # names.bin: header, rows sorted by hash, then the strings.
+    #   header  "CARN", u16 version = 1, u16 rows, u32 offset of the strings, u32 size of the file
+    #   row     u32 hash, u16 offset of "was", u16 offset of "now"   (offsets into the strings)
+    #   strings NUL-terminated UTF-8, each distinct string once
+    cut = LEVELS[args.level]
+    chosen = [r for r in rows if r[2] <= cut]
+    pool, offs = bytearray(), {}
+
+    def put(s):
+        if s not in offs:
+            offs[s] = len(pool)
+            pool.extend(s.encode("utf-8") + b"\0")
+        return offs[s]
+
+    body = b"".join(struct.pack("<IHH", h, put(was), put(now)) for h, _, _, was, now in chosen)
+    if len(pool) > 0xFFFF:
+        sys.exit("strings are %d bytes, the 16-bit offsets do not reach that far" % len(pool))
+    head = struct.pack("<4sHHII", b"CARN", 1, len(chosen), 16 + len(body), 16 + len(body) + len(pool))
+    with open(NAMES_BIN, "wb") as f:
+        f.write(head + body + bytes(pool))
+
+    # What it costs in the game. A text that is not longer than the one it replaces can be
+    # written over it; a longer one needs memory of its own, once per distinct text.
+    # A longer text does not need memory either when it is the end of a text that was written
+    # in place: "Mustang" can point into the "Ford Mustang" that replaced "Vapid Dominator".
+    def size(t):
+        return len(t.encode("utf-8"))
+    placed = {now for _, _, _, was, now in chosen if size(now) <= size(was)}
+    longer = {now for _, _, _, was, now in chosen if size(now) > size(was)}
+    shared = {t for t in longer if any(p.endswith(t) for p in placed)}
+    longer -= shared
+    pool_need = sum(size(t) + 1 for t in longer)
+    kinds = collections.Counter(r[1] for r in chosen)
+    print("names.h   %d rows (all levels, every vehicle)" % len(every))
+    print("names.bin %d rows at level %s and better: %d model names, %d makes, %d make+model"
+          % (len(chosen), args.level, kinds[KIND_NAME], kinds[KIND_MAKE], kinds[KIND_PROG]))
+    print("          %d bytes: 16 header + %d rows + %d strings" % (16 + len(body) + len(pool), len(body), len(pool)))
+    in_place = sum(1 for r in chosen if size(r[4]) <= size(r[3]))
+    tail = sum(1 for r in chosen if size(r[4]) > size(r[3]) and r[4] in shared)
+    print("in place  %d rows fit over the old text" % in_place)
+    print("shared    %d rows point into the end of a text that was written in place" % tail)
+    print("own memory %d rows need it: %d distinct texts, %d bytes (the free bss gap has %d)%s"
+          % (len(chosen) - in_place - tail, len(longer), pool_need, POOL_BYTES,
+             "" if pool_need <= POOL_BYTES else "  <-- DOES NOT FIT"))
+    for why, n in sorted(skipped.items()):
+        print("skipped   %d x %s" % (n, why))
+
+
+def cmd_selftest(_):
+    # joaat("dominator") is the model hash of the game, published and re-measured against the dump.
+    assert joaat("dominator") == 0x04CE68AC, hex(joaat("dominator"))
+    assert joaat("Dominator") == joaat("dominator")
+    assert joaat("a\\b") == joaat("a/b")
+    assert joaat("cheetah2") == 0x0D4E5F4D and joaat("eboost") == 0x015E402D
+    assert make_label("Del Perro") == "delperro" and make_label("Mer-Can") == "mercan"
+    assert prog_text("Albany", "'50 Hermes") == "'50 Albany Hermes"
+    assert prog_text("Nagasaki", "Carbon RS") == "Nagasaki Carbon RS"
+    assert clean_model("Camaro (6th gen)") == "Camaro"
+    assert clean_model("1994-96 Impala SS") == "Impala SS" and clean_model("1967 Mustang (x)") == "Mustang"
+    assert clean_model("300 (2nd gen, LD)") == "300" and clean_model("(L460)") == ""
+    assert c_string("Huracán") == '"Hurac\\xc3""\\xa1""n"'
+    print("selftest ok")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    h = sub.add_parser("hashes")
+    h.add_argument("--dump", help="path to en-US.tsv of psviethoa/gta6-text-lang")
+    h.set_defaults(fn=cmd_hashes)
+    g = sub.add_parser("gen")
+    g.add_argument("--level", choices=list(LEVELS), default="high")
+    g.add_argument("--mismatch", choices=["keep", "prefix", "skip"], default="skip")
+    g.set_defaults(fn=cmd_gen)
+    sub.add_parser("selftest").set_defaults(fn=cmd_selftest)
+    args = p.parse_args()
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    main()
