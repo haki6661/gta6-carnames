@@ -11,7 +11,7 @@ Real make and model names instead of the invented ones, for **GTA 6** on a jailb
 
 ## Download and use
 
-Take the files from the [latest release](../../releases/latest):
+Take the files from the [releases page](https://github.com/haki6661/gta6-carnames/releases):
 
 | File | For |
 |---|---|
