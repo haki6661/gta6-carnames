@@ -119,3 +119,18 @@ addition needs memory of another kind.
 - gta6-blinker loaded beside it: it refused on its own check - "game time counter does not
   run (0 instead of ~300 in 300 ms)", nothing hooked. That is the blinker's test for a paused
   game; it says nothing about the two mods together yet.
+
+## 2026-12-10 - together with gta6-blinker
+
+The car names resident (958 names), then `gta6-blinker.elf` as its repository has it.
+
+| Try | The blinker's answer |
+|---|---|
+| 1, game paused | refused: game time counter does not run. Nothing written |
+| 2, game running | refused: "page 9368000 could not be made executable". Its README knows this as a rare false start; nothing written |
+| 3 | **on**: page set, game time runs, indicators hooked |
+
+After that the car-names installer has logged nothing new: no write failed, nothing had to be
+written again. The two use different memory - the blinker a text cave and
+`0xE7C5520`-`0xE7C5540`, the car names heap texts and the bss pieces of `addresses.h`.
+Whether both do their job on screen at the same time is Henk's to see.
