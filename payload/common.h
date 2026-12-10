@@ -23,6 +23,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
+#include <sys/time.h>
 #include <sys/types.h>
 #include <sys/user.h>
 #include <time.h>
@@ -66,7 +67,17 @@ static int has_title(pid_t pid)
     return 0;
 }
 
-/* Finds GTA 6 and returns via start when it was started. */
+/* When the system booted, or 0. The kernel keeps a process's start as time since boot and
+ * adds this on the way out; it moves when the clock is set. Taking it off again gives a
+ * number that stays the same for one run of the game whatever the clock does. */
+static long boot_time(void)
+{
+    int mib[2] = {CTL_KERN, KERN_BOOTTIME};
+    struct timeval tv; size_t n = sizeof(tv);
+    return sysctl(mib, 2, &tv, &n, NULL, 0) == 0 ? (long)tv.tv_sec : 0;
+}
+
+/* Finds GTA 6 and returns via start when it was started, in seconds since boot. */
 static pid_t find_game(long *start)
 {
     int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
@@ -82,7 +93,7 @@ static pid_t find_game(long *start)
         p += ki->ki_structsize;
         if (ki->ki_pid == getpid() || strcmp(ki->ki_comm, COMM) != 0) continue;
         if (!has_title(ki->ki_pid)) continue;
-        found = ki->ki_pid; *start = (long)ki->ki_start.tv_sec; break;
+        found = ki->ki_pid; *start = (long)ki->ki_start.tv_sec - boot_time(); break;
     }
     free(buf);
     return found;
@@ -118,7 +129,7 @@ static pid_t get_game(const char *who)
     }
     if (!pid) { notify("%s: GTA 6 is not running", who); return 0; }
 
-    const long now = (long)time(NULL);
+    const long now = (long)time(NULL) - boot_time();
     if (now - start < GRACE_S) {
         const int rest = (int)(GRACE_S - (now - start));
         out("Game is only %ld s old, waiting another %d s", now - start, rest);

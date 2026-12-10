@@ -1,0 +1,31 @@
+# Old texts that are ordinary words or numbers. A label that is known by its name is replaced
+# whatever its text; a label that was only FOUND by its text is left alone when the text is
+# one of these, because the same word may stand for something else in the game.
+# Vehicle names
+500
+Bus
+Kit Car
+Crusher
+Swift
+Azure
+Sultan
+Paragon
+Dodo
+Tempesta
+015A
+# Makes
+Blade
+Coil
+Brute
+Obey
+Speeder
+Western
+Crest
+Fathom
+Sirius
+Stanley
+Progen
+Ocelot
+Ascot
+Canis
+Clarion

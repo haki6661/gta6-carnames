@@ -13,6 +13,8 @@ it is: a count of sources that agree, not a measurement.
 |---|---|---|
 | `vehicles.csv` | 301, one per vehicle model of the game | the real vehicle, and the model's label hashes. 141 `high`, 136 `medium`, 24 `low`; 278 have a real model |
 | `makes.csv` | 76, one per make of the game | the real brand chosen for the make, and the make's label hashes. 22 `high`, 35 `medium`, 19 `low`; 59 have a brand |
+| `short-names.csv` | 15 long brand names and the short form written on screen (`Mercedes` for `Mercedes-Benz`) | saves memory in the game |
+| `common-words.txt` | 26 old texts that are ordinary words (`Western`, `Bus`, `500`) | a label only found by such a text is left alone |
 | `unmatched.csv` | 54 rows of the source list that match no model of the game | police, taxi and custom variants, names from GTA V and Online, second rows for a model that already has one. Kept for reference, not used by anything |
 
 All three: UTF-8, LF, one header row, comma separated, fields with commas or quotes quoted.

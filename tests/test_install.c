@@ -7,6 +7,8 @@
  */
 #include "fake.h"
 #define MAX_PASSES 2
+static void (*g_between)(void);
+#define BETWEEN_PASSES(n) do { if ((n) == 1 && g_between) g_between(); } while (0)
 #define STOP_WAIT_S 1
 #define main install_main
 #include "../payload/install.c"
@@ -33,6 +35,15 @@ static int in_gaps(uint64_t p)
     for (size_t i = 0; i < sizeof(gaps) / sizeof(gaps[0]); ++i)
         if (p >= IMG_BASE + gaps[i].rva && p < IMG_BASE + gaps[i].rva + gaps[i].len) return 1;
     return 0;
+}
+/* A third table (pool slot 6) with one of our rows, appearing between two passes. */
+static void late_table(void)
+{
+    uint64_t base;
+    const uint64_t storage = rd64(0, POOL_STORAGE), alive = rd64(0, POOL_ALIVE);
+    poke64(storage + 6 * 0x20, new_table(4, &base));
+    insert(base, 4, INSTALL[5].hash, plain_entry(INSTALL[5].was));
+    uint8_t bits; rd(0, alive, &bits, 1); bits |= 1 << 6; poke(alive, &bits, 1);
 }
 static void check(int ok, const char *what)
 {
@@ -81,6 +92,7 @@ int main(void)
     }
     char line[256];
 
+    uint8_t *snap = malloc(g_heap_used); const size_t snap_n = g_heap_used; memcpy(snap, g_heap, snap_n);
     printf("---- 1. install ----\n");
     int rc = install_main();
     count(&now, &was, &own_ok, -1);
@@ -90,7 +102,7 @@ int main(void)
     check(own_ok == own_rows && own_rows > 0, line);
     check(strcmp(shown(INSTALL[1].hash, NULL), "Something else") == 0, "a row with an unexpected text is left alone");
     check(strcmp(shown(INSTALL[2].hash, NULL), INSTALL[2].was) == 0, "a row with variants is left alone");
-    check(!file_exists(RUNNING), "the running file is gone after the installer ended");
+    { const int l = lock_take(); check(l >= 0, "the lock is free after the installer ended"); lock_drop(l); }
 
     printf("---- 2. install again: nothing left to do ----\n");
     const int writes = g_writes;
@@ -103,6 +115,8 @@ int main(void)
     snprintf(line, sizeof(line), "undo returned 0, all %d rows show the old text again (%d do)", total, was);
     check(rc == 0 && was == total && now == 0, line);
     check(bss_dirty() == 0, "the bss gaps are all zero again");
+    check(memcmp(snap, g_heap, snap_n) == 0, "every byte of the game's heap is as it was before the install");
+    free(snap);
     check(file_exists(JOURNAL ".done") && !file_exists(JOURNAL), "the journal is put aside");
 
     printf("---- 4. somebody else lives in the free memory ----\n");
@@ -129,10 +143,64 @@ int main(void)
     undo_main();
 
     printf("---- 6. another build of the game ----\n");
-    const int before = g_writes;
-    uint8_t other = 0x90; poke(TEXT_FIND + 3, &other, 1);
+    uint8_t other = 0xE9; poke(TEXT_FIND, &other, 1);          /* another mod's hook on text_find */
     rc = install_main();
-    check(rc == 1 && g_writes == before, "the installer refuses and writes nothing");
+    count(&now, &was, &own_ok, -1);
+    check(rc == 0 && now == total, "a hooked text_find does not keep the installer out");
+    undo_main();
+    const int before = g_writes;
+    other = 0x90; poke(TABLE_FIND + 3, &other, 1);
+    rc = install_main();
+    check(rc == 1 && g_writes == before, "with another table_find the installer refuses and writes nothing");
+    other = 0xff; poke(TABLE_FIND + 3, &other, 1);
+
+    printf("---- 7. a table is loaded while the installer runs ----\n");
+    g_between = late_table;
+    rc = install_main();
+    g_between = NULL;
+    {
+        struct table tc; struct entry en; char text[TEXT_MAX];
+        pool_read(0); table_head(0, 6, &tc);
+        const uint64_t e = live_find(0, &tc, INSTALL[5].hash);
+        entry_read(0, e, &en); rd_exact(0, en.text, text, sizeof(text));
+        check(rc == 0 && strcmp(text, INSTALL[5].now) == 0, "its rows are written in the next pass");
+    }
+
+    printf("---- 8. undo after the game dropped a table ----\n");
+    /* Row 4 of table A: its entry now points to another buffer that happens to hold the same
+     * new text, exactly that long. The undo must not write the longer old text there. */
+    {
+        const uint64_t e = live_find(0, &g_ta, INSTALL[4].hash);
+        const uint64_t fresh = heap(INSTALL[4].now, strlen(INSTALL[4].now) + 1);
+        const uint64_t guard = heap("GUARD", 6);
+        poke64(e + PLAIN_TEXT, fresh);
+        rc = undo_main();
+        char g[8]; rd(0, guard, g, 6);
+        uint64_t p; const char *t = shown(INSTALL[4].hash, &p);
+        check(strcmp(g, "GUARD") == 0 && p == fresh && strcmp(t, INSTALL[4].now) == 0,
+              "a place that is no longer ours is left alone");
+        count(&now, &was, &own_ok, -1);
+        snprintf(line, sizeof(line), "everything else is restored (%d of %d)", was, total - 1);
+        check(was >= total - 1, line);
+    }
+
+    printf("---- 9. the journal ----\n");
+    g_wr_fail = 1;
+    install_main();                                          /* 2 passes of failing writes */
+    g_wr_fail = 0;
+    {
+        struct stat st; stat(JOURNAL, &st);
+        const long recs = ((long)st.st_size - (long)sizeof(struct j_head)) / (long)sizeof(struct j_rec);
+        snprintf(line, sizeof(line), "failing writes are journalled once, not once per pass (%ld records)", recs);
+        check(recs <= (long)INSTALL_COUNT + (long)POOL_TEXTS, line);
+        FILE *f = fopen(JOURNAL, "ab"); fwrite("torn", 1, 4, f); fclose(f);      /* a cut-off record */
+        rc = install_main();
+        stat(JOURNAL, &st);
+        check(rc == 0 && ((long)st.st_size - (long)sizeof(struct j_head)) % (long)sizeof(struct j_rec) == 0,
+              "a cut-off record is dropped and the journal stays aligned");
+        rc = undo_main();
+        check(rc == 0, "and the undo still works on it");
+    }
 
     printf("\n%d checks failed\n", g_failed);
     return g_failed != 0;

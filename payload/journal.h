@@ -3,17 +3,20 @@
  * Writing into the game, and the journal that makes every write undoable.
  * Shared by the installer and the undo payload. This is the only place that writes.
  *
- * Rule: a write is put into the journal and flushed to disk BEFORE it is made. A journal
+ * Rule: a write is put into the journal and the journal is on disk BEFORE it is made. A journal
  * record that was never carried out is harmless for the undo, which restores a place only
  * when it still holds exactly what the record says was written there.
  *
  * Files in /data/gta6-carnames:
  *   journal.bin  header + records, for one run of the game
- *   running      the pid of the resident installer, while it lives
+ *   running      locked by the resident installer while it lives
  *   stop         created by the undo payload: the installer ends at its next pass
  */
 #ifndef JOURNAL_H
 #define JOURNAL_H
+
+#include <fcntl.h>
+#include <sys/file.h>
 
 #define JOURNAL  OUT_DIR "/journal.bin"
 #define RUNNING  OUT_DIR "/running"
@@ -47,7 +50,9 @@ struct j_rec {
 static FILE *g_journal;
 
 /* Opens the journal for this run of the game. A journal of another run is stale - the game
- * that it describes is gone, and with it everything that was written - and is put aside. */
+ * that it describes is gone, and with it everything that was written - and is put aside.
+ * A record that was cut off (payload killed, disk full) is dropped, so that the ones that
+ * follow stay aligned. */
 static int journal_open(pid_t pid, long game_start)
 {
     struct j_head h;
@@ -55,8 +60,15 @@ static int journal_open(pid_t pid, long game_start)
     if (f) {
         const int same = fread(&h, sizeof(h), 1, f) == 1 && h.magic == J_MAGIC &&
                          h.pid == (int32_t)pid && h.game_start == (int64_t)game_start;
+        fseek(f, 0, SEEK_END);
+        const long size = ftell(f);
         fclose(f);
-        if (same) { g_journal = fopen(JOURNAL, "ab"); return g_journal ? 0 : -1; }
+        if (same) {
+            const long whole = (long)sizeof(h) + (size - (long)sizeof(h)) / (long)sizeof(struct j_rec) * (long)sizeof(struct j_rec);
+            if (whole != size && truncate(JOURNAL, whole) != 0) return -1;
+            g_journal = fopen(JOURNAL, "ab");
+            return g_journal ? 0 : -1;
+        }
         rename(JOURNAL, JOURNAL ".old");
     }
     g_journal = fopen(JOURNAL, "wb");
@@ -67,28 +79,58 @@ static int journal_open(pid_t pid, long game_start)
     return 0;
 }
 
+/* Appends a record. It is on disk only after journal_sync. */
 static int journal_put(const struct j_rec *r)
 {
-    if (!g_journal || fwrite(r, sizeof(*r), 1, g_journal) != 1) return -1;
-    if (fflush(g_journal) != 0) return -1;
+    return g_journal && fwrite(r, sizeof(*r), 1, g_journal) == 1 ? 0 : -1;
+}
+static int journal_sync(void)
+{
+    if (!g_journal || fflush(g_journal) != 0) return -1;
     fsync(fileno(g_journal));
     return 0;
 }
 
 /* The exact bytes of a text in the game, without the tidying of rd_text. -1 when unreadable
- * or longer than the buffer. */
+ * or longer than the buffer. Reads page by page, so a short text right before the end of a
+ * mapping is still read. */
 static int rd_exact(pid_t pid, uint64_t addr, char *dst, size_t cap)
 {
     memset(dst, 0, cap);
     if (addr < 0x10000) return -1;
-    size_t want = cap - 1;
-    while (want >= 8 && rd(pid, addr, dst, want) != 0) want /= 2;
-    if (want < 8) return -1;
-    dst[want] = 0;
-    const size_t n = strlen(dst);
-    return n < want ? (int)n : -1;      /* no NUL inside what we could read: not a short text */
+    size_t have = 0;
+    while (have < cap - 1) {
+        size_t n = 0x1000 - (size_t)((addr + have) & 0xFFF);
+        if (n > cap - 1 - have) n = cap - 1 - have;
+        if (rd(pid, addr + have, dst + have, n) != 0) return -1;
+        if (memchr(dst + have, 0, n)) return (int)strlen(dst);
+        have += n;
+    }
+    dst[cap - 1] = 0;
+    return -1;                          /* no NUL within the buffer: not one of our texts */
 }
 
-static int file_exists(const char *path) { struct stat st; return stat(path, &st) == 0; }
+/* Only one installer at a time, and the undo must know whether one lives: a lock on the
+ * "running" file, held as long as the installer runs. Returns the descriptor, or -1 when
+ * somebody else holds it. */
+static int lock_take(void)
+{
+    const int fd = open(RUNNING, O_CREAT | O_RDWR, 0666);
+    if (fd < 0) return -1;
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) { close(fd); return -1; }
+    return fd;
+}
+static void lock_drop(int fd) { if (fd >= 0) { flock(fd, LOCK_UN); close(fd); } }
+
+/* Is the address range one of the free pieces we may use? */
+__attribute__((unused)) static int in_bss_gaps(uint64_t addr, size_t len)
+{
+    static const struct { uint64_t rva, len; } gaps[] = BSS_GAPS;
+    for (size_t i = 0; i < sizeof(gaps) / sizeof(gaps[0]); ++i)
+        if (addr >= IMG_BASE + gaps[i].rva && addr + len <= IMG_BASE + gaps[i].rva + gaps[i].len) return 1;
+    return 0;
+}
+
+__attribute__((unused)) static int file_exists(const char *path) { struct stat st; return stat(path, &st) == 0; }
 
 #endif /* JOURNAL_H */

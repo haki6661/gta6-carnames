@@ -10,3 +10,4 @@ gcc -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o build/test_p
 python3 tools/carnames.py gen >/dev/null
 gcc -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o build/test_install tests/test_install.c
 ./build/test_install | grep -E "^(ok|FAIL|----)|checks failed"
+gcc -std=gnu11 -Wall -Wextra -DINPLACE_ONLY -fsyntax-only tests/test_install.c

@@ -433,3 +433,19 @@ carry their brand in the name.
   choice, no source names its weight class.
 - Left alike: Clarion and Squalo are both a Cigarette 38 Top Gun, under two different makes
   of the game.
+
+### Cross-check of the table by a second reader (2026-12-10)
+
+- **Ordinary words.** 116 rows are labels nobody knows by name: they were found because their
+  text is one of our names. Where that text is an ordinary word (`Western`, `Blade`, `Coil`,
+  `Bus`, `500`, 26 in all, `data/common-words.txt`) the label may stand for something else in
+  the game, so 46 such rows are now left out. The price: those makes may keep their old name
+  on some screen until the console shows which labels are really theirs.
+- **Makes too uncertain for the table.** Lapwing and Whiffler are `low`, so their own text is
+  not replaced; their vehicles were renamed all the same and would have read "Lapwing 172
+  Skyhawk". Such a vehicle now carries its brand in the name ("Cessna 172 Skyhawk"), like a
+  vehicle of a make without a brand.
+- **Shorter texts.** 15 long brand names are written in their short form
+  (`data/short-names.csv`) and 18 long model names were trimmed (`F-16` for `F-16 Fighting
+  Falcon`, `Trans Am` for `Firebird Trans Am`). Own memory: 3,103 bytes instead of 3,632.
+- Sharing of texts was checked to be the best possible for C strings; packing loses nothing.

@@ -30,6 +30,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VEHICLES = os.path.join(ROOT, "data", "vehicles.csv")
 MAKES = os.path.join(ROOT, "data", "makes.csv")
+SHORT = os.path.join(ROOT, "data", "short-names.csv")
+COMMON = os.path.join(ROOT, "data", "common-words.txt")
+TEXT_MAX = 160          # payload/tables.h
 NAMES_H = os.path.join(ROOT, "payload", "names.h")
 NAMES_BIN = os.path.join(ROOT, "build", "names.bin")
 INSTALL_H = os.path.join(ROOT, "payload", "install.h")
@@ -211,12 +214,23 @@ def cmd_hashes(args):
         print("  %-34s %d" % (k, stats[k]))
 
 
-def build_rows(mismatch):
-    """Every replacement as (hash, kind, level, was, now), one per hash."""
+def build_rows(mismatch, cut=2, common="keep"):
+    """Every replacement as (hash, kind, level, was, now), one per hash.
+    cut: the level the table is built for - a make whose own row is not part of the table
+    counts as a make without a brand. common: "skip" leaves labels alone that were only found
+    by their text when that text is an ordinary word (data/common-words.txt)."""
     _, vehicles = read_csv(VEHICLES)
     _, makes = read_csv(MAKES)
     real_of = {m["game_make"]: m for m in makes}
     rows, skipped = [], collections.Counter()
+    short = {r["long"]: r["short"] for r in read_csv(SHORT)[1]} if os.path.exists(SHORT) else {}
+    words = set()
+    if common == "skip" and os.path.exists(COMMON):
+        with open(COMMON, encoding="utf-8") as f:
+            words = {l.strip() for l in f if l.strip() and not l.startswith("#")}
+
+    def sh(brand):                      # "Mercedes" for "Mercedes-Benz": the form people say
+        return short.get(brand, brand)
 
     for m in makes:
         if not m["real_make"]:
@@ -225,7 +239,7 @@ def build_rows(mismatch):
         level = LEVELS[m["confidence"]]
         for n, h in enumerate([m["label_hash"]] + m["extra_hashes"].split()):
             if h:
-                rows.append((int(h, 16), KIND_MAKE, level, m["game_make"], m["real_make"], n > 0))
+                rows.append((int(h, 16), KIND_MAKE, level, m["game_make"], sh(m["real_make"]), n > 0))
 
     for v in vehicles:
         model = v.get("display") or clean_model(v["real_model"])   # "display" overrides by hand
@@ -233,11 +247,13 @@ def build_rows(mismatch):
             skipped["vehicle without a real model"] += 1
             continue
         level = LEVELS[v["confidence"]]
-        brand = real_of.get(v["game_make"], {}).get("real_make", "")
-        # A make without a brand keeps its game text, so the name has to carry the brand:
-        # "Learjet 45", not "Buckingham 45". A name set by hand is taken as it is.
+        mk = real_of.get(v["game_make"])
+        brand = mk["real_make"] if mk and LEVELS[mk["confidence"]] <= cut else ""
+        # A make without a brand - or one whose brand is too uncertain to be in this table -
+        # keeps its game text, so the name has to carry the brand: "Learjet 45", not
+        # "Buckingham 45". A name set by hand is taken as it is.
         if not brand and not v.get("display"):
-            model = "%s %s" % (v["real_make"], model)
+            model = "%s %s" % (sh(v["real_make"]), model)
         # The game writes the model year in front ("'65 Buccaneer"); the real name keeps
         # that habit, with the real car's year where the list gives exactly one.
         year = model_year(v["game_name"], v["real_model"])
@@ -247,7 +263,7 @@ def build_rows(mismatch):
             continue
         # The make is one text for all its cars. A car of another brand would read
         # "Cadillac Riviera"; "prefix" makes that "Cadillac Buick Riviera" at least honest.
-        name = "%s %s" % (v["real_make"], model) if differs and mismatch == "prefix" else model
+        name = "%s %s" % (sh(v["real_make"]), model) if differs and mismatch == "prefix" else model
         if year:
             name = "%s %s" % (year, name)
         game = v["game_name"]
@@ -268,19 +284,29 @@ def build_rows(mismatch):
             if not brand and not v.get("display"):
                 full = "%s %s" % (year, model) if year else model      # brand is in the name
             else:
-                full = "%s %s" % (v["real_make"], "%s %s" % (year, model) if year else model)
+                full = "%s %s" % (sh(v["real_make"]), "%s %s" % (year, model) if year else model)
             rows.append((int(v["prog_hash"], 16), KIND_PROG, level, was, full, False))
 
     # One hash, one answer. Two rows for the same hash with different texts are an error in
     # the data; the same text twice is just a duplicate.
     # A hash that is known by its label beats the same hash found by text only (r[5]).
-    seen, clashes = {}, []
+    # Two rows that both found the hash by text and want different things: nobody can say
+    # which is right, so the hash is left alone.
+    seen, clashes, unsure = {}, [], set()
     for r in sorted(rows, key=lambda r: (r[0], r[5], r[1:5])):
+        if r[5] and r[3] in words:
+            skipped["label found by text only, and the text is an ordinary word"] += 1
+            continue
         old = seen.get(r[0])
         if old is None:
             seen[r[0]] = r
         elif old[3:5] != r[3:5] and not r[5]:
             clashes.append((old, r))
+        elif old[3:5] != r[3:5] and old[5]:
+            unsure.add(r[0])
+    for h in unsure:
+        del seen[h]
+        skipped["label found by text only, with two different answers"] += 1
     return [r[:5] for r in sorted(seen.values())], skipped, clashes
 
 
@@ -299,7 +325,7 @@ def c_string(s):
 def cmd_gen(args):
     # The probe gets every row there is; it only reads, and a row too many costs nothing.
     every, _, clashes = build_rows("keep")
-    rows, skipped, more = build_rows(args.mismatch)
+    rows, skipped, more = build_rows(args.mismatch, LEVELS[args.level], args.common_words)
     clashes += more
     for a, b in clashes:
         print("CLASH %08x: %r -> %r  and  %r -> %r" % (a[0], a[3], a[4], b[3], b[4]))
@@ -328,6 +354,10 @@ def cmd_gen(args):
     #   row     u32 hash, u16 offset of "was", u16 offset of "now"   (offsets into the strings)
     #   strings NUL-terminated UTF-8, each distinct string once
     cut = LEVELS[args.level]
+    for r in rows:
+        for t in r[3:5]:
+            if len(t.encode("utf-8")) >= TEXT_MAX - 1:
+                sys.exit("text of %08x is too long for the payload's buffers: %r" % (r[0], t))
     chosen = [r for r in rows if r[2] <= cut and r[3] != r[4]]     # "Kayak" stays "Kayak"
     pool, offs = bytearray(), {}
 
@@ -440,6 +470,7 @@ def main():
     g = sub.add_parser("gen")
     g.add_argument("--level", choices=list(LEVELS), default="medium")
     g.add_argument("--mismatch", choices=["keep", "prefix", "skip"], default="skip")
+    g.add_argument("--common-words", choices=["keep", "skip"], default="skip")
     g.set_defaults(fn=cmd_gen)
     sub.add_parser("selftest").set_defaults(fn=cmd_selftest)
     args = p.parse_args()

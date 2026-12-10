@@ -65,7 +65,8 @@ tests/run.sh                                    # probe, installer and undo agai
 
 `--level medium` is the default: names that two independent sources agree on, plus the
 plausible ones. `high` takes only the former, `low` everything. `--mismatch skip|keep|prefix` says what happens to a car
-whose real brand is not the one chosen for its make; see the design.
+whose real brand is not the one chosen for its make; see the design. `--common-words keep`
+also replaces labels that were only found by their text when that text is an ordinary word.
 
 To recompute the hashes after changing the data:
 

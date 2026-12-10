@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <signal.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "../payload/addresses.h"
