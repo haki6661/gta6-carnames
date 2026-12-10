@@ -40,6 +40,11 @@ What you need, and what was tested:
 | Language | German or English. In another language most texts differ and are left alone | both, on the same console |
 | Other mods | - | loads beside [gta6-blinker](https://github.com/haki6661/gta6-blinker). VI-Patch and CheatRunner: not tried |
 
+Where it keeps its texts: in thirteen free pieces at the end of the game's bss, 3,916 bytes,
+listed in [`payload/addresses.h`](payload/addresses.h). They are filed with the modding
+scene's shared map, `src/caves.map` of VI-Patch, in
+[ZiZc3/VI-Patch#249](https://github.com/ZiZc3/VI-Patch/pull/249) (open).
+
 Known limits: about 20 vehicles whose real brand is not the brand of their make keep their
 game name; a make's name can still be the old one on a screen nobody has looked at; a name is
 somebody's identification by looks, not a fact (see [data/README.md](data/README.md)). If the
