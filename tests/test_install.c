@@ -72,6 +72,19 @@ static void late_table(void)
     insert(base, 4, INSTALL[5].hash, plain_entry(INSTALL[5].was));
     uint8_t bits; rd(0, alive, &bits, 1); bits |= 1 << 6; poke(alive, &bits, 1);
 }
+/* The game is set to the other language: its tables are dropped and loaded anew, now with
+ * the old texts of the first table of install.h. */
+static uint64_t g_base_new;
+static void other_language(void)
+{
+    const uint64_t storage = rd64(0, POOL_STORAGE), alive = rd64(0, POOL_ALIVE);
+    const struct edition *E = &EDITIONS[0];
+    poke64(storage + 2 * 0x20, new_table(256, &g_base_new));
+    for (size_t n = 0; n < E->rows_n; ++n)
+        if (E->rows[n].variant < 0 && (!n || E->rows[n - 1].hash != E->rows[n].hash))
+            insert(g_base_new, 256, E->rows[n].hash, plain_entry(E->rows[n].was));
+    uint8_t bits = 1 << 2; poke(alive, &bits, 1);       /* only the new table is loaded */
+}
 static void check(int ok, const char *what)
 {
     printf("%s  %s\n", ok ? "ok  " : "FAIL", what);
@@ -244,6 +257,32 @@ int main(void)
               "a cut-off record is dropped and the journal stays aligned");
         rc = undo_main();
         check(rc == 0, "and the undo still works on it");
+    }
+
+    printf("---- 10. the game's language is changed while the installer runs ----\n");
+    undo_main();
+    g_ed = spoken;
+    g_between = other_language;
+    rc = install_main();
+    g_between = NULL;
+    {
+        const struct edition *E = &EDITIONS[0];
+        int good = 0, all = 0;
+        pool_read(0); table_head(0, 2, &g_ta);
+        for (size_t n = 0; n < E->rows_n; ++n) {
+            if (strcmp(E->rows[n].now, E->rows[n].was) == 0) continue;
+            ++all; good += strcmp(shown_row(&E->rows[n], NULL), E->rows[n].now) == 0;
+            if (strcmp(shown_row(&E->rows[n], NULL), E->rows[n].now) != 0)
+                printf("    %08x was \"%s\" now \"%s\" shows \"%s\"\n", E->rows[n].hash, E->rows[n].was, E->rows[n].now, shown_row(&E->rows[n], NULL));
+        }
+        snprintf(line, sizeof(line), "the installer took the other table and wrote it (%d of %d rows)", good, all);
+        check(rc == 0 && g_ed == E && good == all, line);
+        rc = undo_main();
+        good = 0;
+        for (size_t n = 0; n < E->rows_n; ++n)
+            if (strcmp(E->rows[n].now, E->rows[n].was) != 0) good += strcmp(shown_row(&E->rows[n], NULL), E->rows[n].was) == 0;
+        snprintf(line, sizeof(line), "and the undo takes that back too (%d of %d), free memory empty again", good, all);
+        check(rc == 0 && good == all && bss_dirty() == 0, line);
     }
 
     printf("\n%d checks failed\n", g_failed);

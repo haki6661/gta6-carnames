@@ -56,6 +56,7 @@ static const struct edition *g_ed;
 #ifndef BETWEEN_PASSES
 #define BETWEEN_PASSES(n) ((void)(n))   /* the host test changes the fake game here */
 #endif
+#define DECIDE_ROWS 100         /* a table needs this many fitting rows to say which language it is */
 #define MAX_TRIES 3             /* a write that failed this often is not tried again */
 
 struct tally { int tables, read, seen, done_text, done_ptr, already, other, not_plain, no_room, failed, gave_up; };
@@ -243,7 +244,7 @@ static int still(pid_t pid, const struct hit *h)
 
 /* Which table of install.h fits this table of the game? Counts, per edition, the rows whose
  * entry holds the old or the new text. -1 when the table carries none of our labels. */
-static int pick_edition(pid_t pid, const struct table *tab)
+static int pick_edition(pid_t pid, const struct table *tab, size_t *fits)
 {
     int best = -1; size_t best_n = 0;
     char cur[TEXT_MAX];
@@ -262,6 +263,7 @@ static int pick_edition(pid_t pid, const struct table *tab)
             if (strcmp(cur, row->was) == 0 || strcmp(cur, row->now) == 0) ++n;
         }
         if (n) out("  %s: %zu of %zu rows fit pool slot %u", E->name, n, E->rows_n, tab->index);
+        fits[ed] = n;
         if (n > best_n) { best_n = n; best = ed; }
     }
     return best;
@@ -370,6 +372,50 @@ struct seen { uint64_t object, map, group_base; uint32_t groups; int ours, quiet
 static struct seen *g_seen;
 static uint32_t g_seen_n;
 
+/* The game's language was changed: its tables were loaded anew and another table of
+ * install.h fits them. Before the other table's texts can go into the free memory, nothing
+ * may point to the old ones any more. Counts the entries of all loaded tables whose text
+ * pointer still is one of ours. */
+static int old_pointers_left(pid_t pid)
+{
+    int left = 0;
+    for (uint32_t i = 0; i < g_count; ++i) {
+        struct table tab; uint64_t last_e = 0;
+        if (table_head(pid, i, &tab) != 0 || table_copy(pid, &tab) != 0) continue;
+        for (size_t n = 0; n < INSTALL_COUNT; ++n) {
+            const struct install_row *row = &INSTALL[n];
+            const uint64_t e = n && INSTALL[n - 1].hash == row->hash ? last_e : copy_find(&tab, row->hash);
+            uint64_t slot, text;
+            last_e = e;
+            if (!e || !row->own) continue;
+            if (locate(rd_direct, pid, e, row->variant, &slot, &text) == 0 && in_bss_gaps(text, 1)) ++left;
+        }
+        free(tab.copy);
+    }
+    return left;
+}
+
+/* Takes the old table's texts out of the free memory and makes the other table the current
+ * one. 0 when something still points to the old texts: then nothing is changed. */
+static int switch_edition(pid_t pid, int to)
+{
+    static const char zero[TEXT_MAX];
+    const int left = old_pointers_left(pid);
+    if (left) { out("Game language changed, but %d entries still point to our old texts - waiting", left); return 0; }
+    if (g_pool_ok) {
+        for (size_t i = 0; i < POOL_TEXTS; ++i) {
+            char have[TEXT_MAX]; const size_t n = strlen(POOL[i].text) + 1;
+            if (rd(pid, POOL[i].addr, have, n) == 0 && memcmp(have, POOL[i].text, n) == 0) wr(pid, POOL[i].addr, zero, n);
+        }
+    }
+    g_ed = &EDITIONS[to];
+    memset(g_known, 0, sizeof(g_known));
+    out("Game language changed: now the %s table (%zu rows, %zu texts of our own)", g_ed->name, INSTALL_COUNT, POOL_TEXTS);
+    g_pool_ok = pool_prepare(pid);
+    notify("Car names: game language changed, now using the %s names", g_ed->name);
+    return 1;
+}
+
 static int pass(pid_t pid, struct tally *t, int full)
 {
     memset(t, 0, sizeof(*t));
@@ -391,9 +437,26 @@ static int pass(pid_t pid, struct tally *t, int full)
         if (same && s->quiet && !full && marks_hold(pid, &s->marks)) { t->already += s->ours; continue; }
         if (table_copy(pid, &tab) != 0) continue;
         ++t->read;
+        size_t fits[EDITION_COUNT];
+        if (g_ed && (!same || s->quiet)) {
+            /* A table that is new, has moved, or is no longer as we left it: does our table
+             * still fit it, or does another one fit clearly better? */
+            const int cur = (int)(g_ed - EDITIONS), ed = pick_edition(pid, &tab, fits);
+            /* Only a table with many of our labels decides this; a handful that happens to
+             * read alike in both languages says nothing. */
+            if (ed >= 0 && ed != cur && fits[ed] >= DECIDE_ROWS && fits[ed] > fits[cur] && !switch_edition(pid, ed)) {
+                free(tab.copy);                     /* try again in the next pass */
+                continue;
+            }
+        }
         if (!g_ed) {
-            const int ed = pick_edition(pid, &tab);
-            if (ed < 0) { free(tab.copy); *s = (struct seen){tab.object, tab.map, tab.group_base, tab.groups, 0, 0, {{{0, 0, {0}}}, 0}}; continue; }
+            const int ed = pick_edition(pid, &tab, fits);
+            if (ed < 0) {                           /* none of our labels in it */
+                free(tab.copy);
+                *s = (struct seen){tab.object, tab.map, tab.group_base, tab.groups, 0, 0, {{{0, 0, {0}}}, 0}};
+                continue;
+            }
+            if (fits[ed] < DECIDE_ROWS) { free(tab.copy); continue; }   /* too few to tell; look again later */
             g_ed = &EDITIONS[ed];
             out("Game language: the %s table fits (%zu rows, %zu texts of our own)", g_ed->name, INSTALL_COUNT, POOL_TEXTS);
             g_pool_ok = pool_prepare(pid);
