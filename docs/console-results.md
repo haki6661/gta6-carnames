@@ -50,3 +50,21 @@ sent into the same run of the game, 28 minutes after the probe.
 | Afterwards | the installer stays resident and has had nothing more to write; the console answers, the game runs |
 
 Not yet looked at: which screen shows which name, and the undo.
+
+Seen in the game (Henk): the names are there. With this build a car can read half and half -
+`Land Rover Baller`, `Karin Sienna` - because make and model are separate entries and only
+the one that fits was written. Expected, and the reason this build is only a first test.
+
+## 2026-12-10 - the undo, then the full build
+
+Same run of the game.
+
+| Step | Result |
+|---|---|
+| `gta6-carnames-undo.elf` | the installer stopped 13 seconds after the stop file appeared; **382 texts restored**, 0 no longer ours, 0 failed |
+| `gta6-carnames.elf` - free memory | all 183 texts written into the bss gaps: every piece, the nine small ones too, was zero |
+| `gta6-carnames.elf` - first pass | 43 seconds, 50 loaded tables. **789 names written: 382 over the old text, 407 by turning the text pointer.** 0 failed, 0 with an unexpected text |
+| Left alone | 29 entries with variants |
+
+Not yet known: what the screens show, whether the game copes when it drops a table whose
+pointers were turned (mission, cutscene, loading a save), and the undo of the pointer build.
