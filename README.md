@@ -33,6 +33,15 @@ Take the files from the [releases page](https://github.com/haki6661/gta6-carname
 4. After about a minute a notification says how many names were written. The payload stays
    loaded and looks every few seconds for text the game has loaded since.
 
+**From the console itself, with PS5 Payload Manager:** add this address under *Custom
+Sources* and run "GTA 6 Real Car Names" from the list (the undo and
+[gta6-blinker](https://github.com/haki6661/gta6-blinker) are in it too). The list follows the
+format other projects publish for Payload Manager; it has not been tried on a console yet.
+
+```text
+https://raw.githubusercontent.com/haki6661/gta6-carnames/master/payloads.json
+```
+
 After changing the game's language: send the undo, then the mod again.
 
 To go back: send `gta6-carnames-undo.elf`, or restart the game. Nothing is written to disk

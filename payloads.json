@@ -1,0 +1,41 @@
+{
+  "name": "gta6-carnames",
+  "payloads": [
+    {
+      "id": "gta6-carnames",
+      "name": "GTA 6 Real Car Names",
+      "filename": "gta6-carnames.elf",
+      "url": "https://github.com/haki6661/gta6-carnames/releases/download/v0.2.0/gta6-carnames.elf",
+      "version": "0.2.0",
+      "author": "haki6661",
+      "description": "Real make and model names in GTA 6 01.002.001 (English and German). Start GTA 6 first, load your save, then run this. Run again after every game start.",
+      "category": "Game Patches",
+      "checksum": "5490986d24a9c5f56585b7a39db5eb7a37f2d7b83eca2235feea1dba7e402ee5",
+      "last_update": "2026-12-10"
+    },
+    {
+      "id": "gta6-carnames-undo",
+      "name": "GTA 6 Real Car Names - Undo",
+      "filename": "gta6-carnames-undo.elf",
+      "url": "https://github.com/haki6661/gta6-carnames/releases/download/v0.2.0/gta6-carnames-undo.elf",
+      "version": "0.2.0",
+      "author": "haki6661",
+      "description": "Takes back every name the mod wrote and stops it.",
+      "category": "Game Patches",
+      "checksum": "091f167c765a68946639927549ded25b2dba70652f8790a45b5171eea4f584a6",
+      "last_update": "2026-12-10"
+    },
+    {
+      "id": "gta6-blinker",
+      "name": "GTA 6 Blinker",
+      "filename": "gta6-blinker.elf",
+      "url": "https://github.com/haki6661/gta6-blinker/releases/download/v1.2.3/gta6-blinker.elf",
+      "version": "1.2.3",
+      "author": "haki6661",
+      "description": "Indicators come on when the navigation announces a turn (GTA 6 01.002.001). Run once to switch on, again to switch off. The game must be running, not paused.",
+      "category": "Game Patches",
+      "checksum": "89d7c02706e878203acec4805c1859132646e78bd274367a918f5f6105918e0f",
+      "last_update": "2026-12-09"
+    }
+  ]
+}
