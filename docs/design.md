@@ -20,7 +20,7 @@ Three rules that follow from how the game stores it:
 * **A make is one text for all its cars.** `Albany` covers Cadillacs, two Buicks and a Mercury.
   `data/makes.csv` picks one brand per make by majority and says how sure that is. A car of
   another brand than its make would read `Cadillac Riviera`; by default such cars are left
-  alone (`--mismatch skip`, 27 vehicles). `prefix` writes `Buick Riviera` as the model name,
+  alone (`--mismatch skip`, 26 vehicles). `prefix` writes `Buick Riviera` as the model name,
   `keep` writes `Riviera`. Only the make-and-model label is always right, because there the
   make is part of the car's own text.
 * **A model that is called like its make** (`Seashark`, `Clarion`, `Bombora`, `Airgator`,
@@ -48,8 +48,8 @@ hash the generator stops; a label known by name beats the same hash found by tex
 | Build | Rows | `names.bin` | Fit over the old text | Need memory of their own |
 |---|---|---|---|---|
 | `--level high` | 434 | 10.3 KB | 186 (+112 shared) | 136 rows, 85 texts, 1,751 bytes |
-| `--level medium` (default) | 859 | 20.1 KB | 375 (+212) | 272 rows, 165 texts, **3,289 bytes** |
-| `--level medium --mismatch keep` | 938 | 22.2 KB | 406 (+245) | 287 rows, 179 texts, 3,610 bytes |
+| `--level medium` (default) | 868 | 20.4 KB | 375 (+216) | 277 rows, 167 texts, **3,340 bytes** |
+| `--level medium --mismatch keep` | 944 | 22.3 KB | 406 (+247) | 291 rows, 180 texts, 3,644 bytes |
 
 "Shared" rows point into the end of a text that was written in place: `Mustang` into the
 `Ford Mustang` that replaced `Vapid Dominator`.
@@ -83,7 +83,7 @@ what happens to entries with variants. See [measurement-plan.md](measurement-pla
 |---|---|---|---|
 | over the old text | - | every text that is not longer | none known. That the text pages are writable is taken from VI-Patch, which writes there |
 | bss gap `0xE7C56D0`-`0xE7C6000` | 2,352 bytes | the `high` build alone (1,751 bytes) | nobody claims it in VI-Patch's `src/caves.map` today; zero-initialised, so read it before use |
-| the remaining bss gaps | 1,428 bytes in nine pieces | together with the big one 3,780 bytes: the `medium` build (3,289 bytes, 491 left) and `medium --mismatch keep` (3,610) | pieces of 80 to 280 bytes between other mods' blocks (`BSS_GAPS` in `addresses.h`); no text is longer than a piece, the generator packs them to check. A new VI-Patch mod may claim one |
+| the remaining bss gaps | 1,428 bytes in nine pieces | together with the big one 3,780 bytes: the `medium` build (3,340 bytes, 440 left) and `medium --mismatch keep` (3,644) | pieces of 80 to 280 bytes between other mods' blocks (`BSS_GAPS` in `addresses.h`); no text is longer than a piece, the generator packs them to check. A new VI-Patch mod may claim one |
 | a block mapped into the game | as needed | the `medium` build and anything bigger | needs code run inside the game once to call `mmap`. VI-Patch does that with a 127-byte one-shot loader and keeps `0xE800000`-`0xE840000`; a block of our own would have to sit elsewhere |
 
 So: **the build is `medium`** (decided 2026-12-10: the plausible names go in too) **and

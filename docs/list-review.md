@@ -396,3 +396,27 @@ vehicles were looked at.
 - GTABase names no real vehicle for the Aphid, the '32 Golfer, the Caddys, the '77 Bandito
   and the Crusher (which it lists under Cycles); Pulsebike, Sprayer, DZY 200 and DZY 80 are
   not in its list at all.
+
+### Pictures compared (2026-12-10)
+
+For the rows the written sources leave open or disputed, the in-game picture (gta.wiki,
+gtaboss) was put next to photos of the real candidates (image search, in a browser). This is
+our own judgement by eye, on small pictures; each row says so in `notes` ("Pictures compared").
+
+| Vehicle | Result |
+|---|---|
+| '77 Bandito | Chenowth sandrail (VW-powered): long flat hood, flat body sides, roof panel on a tube cage. New, `medium` |
+| Tao | Yamaha 242 Limited: forward-swept tower, two-level open stern. Back from the Crownline 275 SS; the written sources stay split |
+| '32 Golfer | AGC California Roadster confirmed, down to the flame paint. Now `high` |
+| Crusher | a 1970 muscle bike in the Schwinn Sting-Ray pattern: banana seat, sissy bar, high-rise bars. New, `medium`; the brand is the type's best-known maker |
+| 300-H | slim single-seater with a turbine nose, 2,180 kg: AT-400 family, not the much bigger AT-802 |
+| '95 Trotter | Rexhall or Fleetwood Bounder cannot be told apart at this size. Unchanged |
+| Aphid | engine and tank fit the Motoped Cruzer, the wheels are much smaller. Unchanged |
+| Manchez | trellis frame and fuel cell: not a KTM enduro. Stays `low` |
+
+Not compared: '82 Caddy (the Club Car DS came out in 1982, which fits the name), Marquis,
+and the generic objects (Pontoon, TR5000, Wheelchair, BMX, Cruiser). No picture was found
+for Pulsebike, DZY 200, DZY 80, Sprayer and Spreader; they may not be in the released game.
+
+Walter now has a Schwinn and a Citi Bike and therefore no brand of its own; its two bikes
+carry their brand in the name.
