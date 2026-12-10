@@ -244,6 +244,7 @@ static int still(pid_t pid, const struct hit *h)
 
 /* Which table of install.h fits this table of the game? Counts, per edition, the rows whose
  * entry holds the old or the new text. -1 when the table carries none of our labels. */
+static int g_pick_notes;         /* the count is logged the first forty times only */
 static int pick_edition(pid_t pid, const struct table *tab, size_t *fits)
 {
     int best = -1; size_t best_n = 0;
@@ -262,7 +263,7 @@ static int pick_edition(pid_t pid, const struct table *tab, size_t *fits)
             if (text_via(crd, pid, text, cur, sizeof(cur)) != 0) continue;
             if (strcmp(cur, row->was) == 0 || strcmp(cur, row->now) == 0) ++n;
         }
-        if (n) out("  %s: %zu of %zu rows fit pool slot %u", E->name, n, E->rows_n, tab->index);
+        if (n && g_pick_notes < 40) { ++g_pick_notes; out("  %s: %zu of %zu rows fit pool slot %u", E->name, n, E->rows_n, tab->index); }
         fits[ed] = n;
         if (n > best_n) { best_n = n; best = ed; }
     }
@@ -272,13 +273,24 @@ static int pick_edition(pid_t pid, const struct table *tab, size_t *fits)
 /* Three of our texts in a table, to see cheaply whether it is still as we left it. */
 struct mark { uint64_t slot, ptr; char head[8]; };
 struct marks { struct mark m[3]; int n; };
+static int g_mark_notes;         /* how often a failing mark was written to the log */
 static int marks_hold(pid_t pid, const struct marks *k)
 {
     if (!k->n) return 0;
     for (int i = 0; i < k->n; ++i) {
-        char head[8];
-        if (rd64(pid, k->m[i].slot) != k->m[i].ptr || rd(pid, k->m[i].ptr, head, 8) != 0 ||
-            memcmp(head, k->m[i].head, 8) != 0) return 0;
+        char head[8] = {0};
+        const uint64_t ptr = rd64(pid, k->m[i].slot);
+        const int rc = rd(pid, k->m[i].ptr, head, 8);
+        if (ptr == k->m[i].ptr && rc == 0 && memcmp(head, k->m[i].head, 8) == 0) continue;
+        if (g_mark_notes++ < 12)
+            out("  mark %d does not hold: pointer at %llx is %llx (was %llx), text read %d, "
+                "bytes %02x%02x%02x%02x%02x%02x%02x%02x (were %02x%02x%02x%02x%02x%02x%02x%02x)", i,
+                (unsigned long long)k->m[i].slot, (unsigned long long)ptr, (unsigned long long)k->m[i].ptr, rc,
+                (uint8_t)head[0], (uint8_t)head[1], (uint8_t)head[2], (uint8_t)head[3],
+                (uint8_t)head[4], (uint8_t)head[5], (uint8_t)head[6], (uint8_t)head[7],
+                (uint8_t)k->m[i].head[0], (uint8_t)k->m[i].head[1], (uint8_t)k->m[i].head[2], (uint8_t)k->m[i].head[3],
+                (uint8_t)k->m[i].head[4], (uint8_t)k->m[i].head[5], (uint8_t)k->m[i].head[6], (uint8_t)k->m[i].head[7]);
+        return 0;
     }
     return 1;
 }
@@ -435,6 +447,11 @@ static int pass(pid_t pid, struct tally *t, int full)
         if (same && !s->ours && !full) continue;         /* has not moved, and nothing of ours in it */
         /* has not moved, everything in it was ours last time, and three of our texts still are */
         if (same && s->quiet && !full && marks_hold(pid, &s->marks)) { t->already += s->ours; continue; }
+        if (!same && s->object && g_mark_notes++ < 12)
+            out("  pool slot %u has moved: object %llx (was %llx), map %llx (was %llx), groups %u (was %u), "
+                "group base %llx (was %llx)", i, (unsigned long long)tab.object, (unsigned long long)s->object,
+                (unsigned long long)tab.map, (unsigned long long)s->map, tab.groups, s->groups,
+                (unsigned long long)tab.group_base, (unsigned long long)s->group_base);
         if (table_copy(pid, &tab) != 0) continue;
         ++t->read;
         size_t fits[EDITION_COUNT];
@@ -491,7 +508,7 @@ int main(void)
     mkdir(OUT_DIR, 0777);
     g_log = fopen(OUT_LOG, "a");
     out("---- gta6-carnames installer (%s, %d language tables) ----", INSTALL_WHAT, (int)EDITION_COUNT);
-    g_ed = NULL; g_pool_ok = 0;
+    g_ed = NULL; g_pool_ok = 0; g_mark_notes = 0;
 
     const int lock = lock_take();                    /* one installer at a time, from the first moment */
     if (lock < 0) { notify("Car names: already running"); return 0; }
