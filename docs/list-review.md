@@ -372,6 +372,27 @@ Blade = Skater are `medium`. Calder gets no brand: its six boats come from five 
 Nagasaki is Kawasaki in the older games, but its GTA VI vehicles are mostly Yamahas; left at
 Yamaha, `low`.
 
-26 vehicles stay skipped: their real brand really is another one than their make's (a Buick
+27 vehicles stay skipped: their real brand really is another one than their make's (a Buick
 and a Mercury under Albany, golf carts and an Isuzu under Maibatsu, a Shelby under Declasse).
 Every changed row says so in `notes`, starting with "More sources 2026-12-10".
+
+### Fandom and GTABase, read in a browser
+
+Both refused automated fetches and were read by hand in Chrome afterwards. GTABase forbids
+copying a substantial part of its database, so only the result cards of sixteen disputed
+vehicles were looked at.
+
+- Fandom agrees with gta.wiki on every older-game vehicle checked (21 pages), and names the
+  real vehicle in the page title for seven new ones (Isuzu Elf, Riva 86 Domino, Horizon PC60,
+  Skater 388, GE Genesis, Viewliner, New Flyer Xcelsior). Its GTA VI pages are still in their
+  pre-release state, and Fandom and gta.wiki share their older text: a second copy more than
+  a second source.
+- Tao: Crownline 275 SS (GTABase, gtaboss, a Fandom page name) against gta.wiki's Yamaha 242
+  Limited. Changed to the Crownline, `medium`; it now counts among the skipped vehicles.
+- Shasa: Sea Ray 350 Sundancer has two more sources.
+- 300-H: Fandom says Air Tractor AT-802, gta.wiki AT-400, GTABase nothing. Model open.
+- Bogan: GTABase names both twins, Sebring and Stratus; Fandom only the Sebring.
+- Manchez: GTABase says "500cc KTM", Fandom sees no clear model. Stays `low`.
+- GTABase names no real vehicle for the Aphid, the '32 Golfer, the Caddys, the '77 Bandito
+  and the Crusher (which it lists under Cycles); Pulsebike, Sprayer, DZY 200 and DZY 80 are
+  not in its list at all.

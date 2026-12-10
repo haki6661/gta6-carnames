@@ -20,7 +20,7 @@ Three rules that follow from how the game stores it:
 * **A make is one text for all its cars.** `Albany` covers Cadillacs, two Buicks and a Mercury.
   `data/makes.csv` picks one brand per make by majority and says how sure that is. A car of
   another brand than its make would read `Cadillac Riviera`; by default such cars are left
-  alone (`--mismatch skip`, 26 vehicles). `prefix` writes `Buick Riviera` as the model name,
+  alone (`--mismatch skip`, 27 vehicles). `prefix` writes `Buick Riviera` as the model name,
   `keep` writes `Riviera`. Only the make-and-model label is always right, because there the
   make is part of the car's own text.
 * **A model that is called like its make** (`Seashark`, `Clarion`, `Bombora`, `Airgator`,
@@ -48,8 +48,8 @@ hash the generator stops; a label known by name beats the same hash found by tex
 | Build | Rows | `names.bin` | Fit over the old text | Need memory of their own |
 |---|---|---|---|---|
 | `--level high` (default) | 434 | 10.3 KB | 218 (+8 shared) | 208 rows, 126 texts, **2,347 bytes** |
-| `--level medium` | 862 | 20.4 KB | 422 (+22) | 418 rows, 4,784 bytes |
-| `--level medium --mismatch keep` | 938 | 22.4 KB | 465 (+24) | 449 rows, 5,224 bytes |
+| `--level medium` | 859 | 20.3 KB | 422 (+22) | 415 rows, 4,753 bytes |
+| `--level medium --mismatch keep` | 938 | 22.4 KB | 465 (+24) | 449 rows, 5,217 bytes |
 
 "Shared" rows point into the end of a text that was written in place: `Mustang` into the
 `Ford Mustang` that replaced `Vapid Dominator`.
