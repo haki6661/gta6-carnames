@@ -11,9 +11,9 @@ it is: a count of sources that agree, not a measurement.
 
 | File | Rows | What |
 |---|---|---|
-| `vehicles.csv` | one per vehicle model of the game | the real vehicle, and the model's label hashes |
-| `makes.csv` | one per make of the game | the real brand chosen for the make, and the make's label hashes |
-| `unmatched.csv` | rows of the source list that match no model of the game | kept for reference, not used by anything |
+| `vehicles.csv` | 301, one per vehicle model of the game | the real vehicle, and the model's label hashes. 127 `high`, 135 `medium`, 39 `low`; 262 have a real model |
+| `makes.csv` | 76, one per make of the game | the real brand chosen for the make, and the make's label hashes. 17 `high`, 32 `medium`, 27 `low`; 57 have a brand |
+| `unmatched.csv` | 54 rows of the source list that match no model of the game | police, taxi and custom variants, names from GTA V and Online, second rows for a model that already has one. Kept for reference, not used by anything |
 
 All three: UTF-8, LF, one header row, comma separated, fields with commas or quotes quoted.
 
@@ -76,7 +76,24 @@ Primary source for the real vehicles:
   The Tab, Supercar Blondie, Beebom, gta6motors.com and others; the sites it cites per row are
   in `notes`.
 
-Cross-checked against TheBestMods, The Tab, PakWheels, DR CustoM and gta6vehicles.org (the
+Second pass on 2026-12-10 against GTABase (its "Model ID" ties a page to a model key) and
+gta.wiki: [docs/list-review.md](../docs/list-review.md). It tied nine more rows to models, changed
+the real vehicle of a handful (the Speedo is a Ford E-Series, the Rancher a K5 Blazer), found a
+model for 15 of the 19 vehicles that had none, and checked a sample of 40 rows: none of 15
+`high` rows and 3 of 25 `medium` rows disagreed with a second source. About 230 rows outside the
+sample have not been re-checked.
+
+**Five display names need a look on the console before they are trusted:** the model list gives
+`Airgator`, `Bombora`, `Calder`, `Willard` and `Seashark` as the name of a vehicle whose make is
+the same word; other sources call these vehicles Airboat 09, S23 CCS, CB69, Transient and
+Hydroblast, and the second name label agrees (`spec_text`).
+
+The three makes the sites disagreed on are settled as far as lists can settle them: the game's
+model list, GTABase and gta.wiki all say **Granforma** Zorrusso, **Piccia** Furia, and **Sirius**
+as a make of its own (Transgressor, Sungrazer). Pegassi, Grotti and Dundreary/Declasse were
+makes from GTA Online or slips.
+
+Cross-checked earlier against TheBestMods, The Tab, PakWheels, DR CustoM and gta6vehicles.org (the
 last only as supporting evidence).
 
 Source for the model keys, display names and makes of the game:

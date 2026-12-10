@@ -44,7 +44,7 @@ none of it was checked in the game. See [data/README.md](data/README.md).
 | [`payload/probe.c`](payload/probe.c) | **read-only** payload: checks every address and every row of the table against the running game |
 | [`payload/common.h`](payload/common.h), [`addresses.h`](payload/addresses.h) | finding the game and reading its memory, no write function; every address the project uses |
 | [`tests/`](tests) | runs the probe on the PC against a fake game laid out like the real one (`tests/run.sh`) |
-| [`docs/`](docs) | the findings, the design, the measurement plan |
+| [`docs/`](docs) | the findings, the design, the measurement plan, the review of the name list |
 
 ## Building
 

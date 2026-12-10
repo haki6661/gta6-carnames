@@ -1,5 +1,5 @@
 game_make,real_make,confidence,vehicles,votes,notes,label_hash,extra_hashes
-Airgator,Diamondback,medium,1,Diamondback 1,one vehicle only,32e37f93,45898591
+Airgator,Diamondback Airboats,medium,1,Diamondback Airboats 1,one vehicle only,32e37f93,45898591
 Albany,Cadillac,low,8,Cadillac 5; Buick 1; Mercury 1; Pontiac 1,no clear majority,43f665b1,82f99caa 8ac48570
 AmLoco,,low,2,,no vehicle of this make is identified,aa6dfd06,
 Annis,Nissan,high,2,Nissan 2,,9257f5d5,49573615 e4d5398c
@@ -9,18 +9,18 @@ BF,Volkswagen,high,3,Volkswagen 2,,555cbc21,09a5a319
 Blade,,low,1,,no vehicle of this make is identified,b820ed5e,8a78838f 990addd1 be70def9 c029c6fd
 Bombora,Contender,medium,1,Contender 1,one vehicle only,270b486f,6db445bc dd431655
 Bottcher,Boeing,low,4,Boeing 2; MD Helicopters 1; Stearman 1,no clear majority,f3d837f5,
-Bravado,Dodge,medium,18,Dodge 11; Ram 2; Chrysler 1; Ford 1,,c33ec64c,39822f0b 6cbec845
-Brute,,low,4,GMC 1; Lenco 1; SCHOPF 1,"tie between GMC, Lenco, SCHOPF",28f07cba,6baaf506 80976ff6
+Bravado,Dodge,medium,18,Dodge 11; Ram 2; Motoped 1; Chrysler 1; Ford 1,,c33ec64c,39822f0b 6cbec845
+Brute,GMC,low,4,GMC 2; Lenco 1; SCHOPF 1,no clear majority,28f07cba,6baaf506 80976ff6
 Buckingham,,low,9,Rolls-Royce 2; Bell 2; Eurocopter 2; Learjet 1; AgustaWestland 1; Airbus Helicopters 1,"tie between Bell, Eurocopter, Rolls-Royce",5e278718,16fa3508 e751bd65
-Calder,Azimut,low,6,Azimut 2; Horizon 1; Adjutor 1; Sea Ray 1; Riva 1,no clear majority,6c2bb75f,e75087cf
+Calder,Azimut,low,6,Azimut 2; Horizon Yachts 1; Adjutor Yachts 1; Sea Ray 1; Riva 1,no clear majority,6c2bb75f,e75087cf
 Canis,Jeep,medium,3,Jeep 3,,e2640af2,3d11df12 ebdfc681
 Cartright,,low,2,Kenworth 1; Freightliner 1,"tie between Freightliner, Kenworth",7c8379e2,c2b3f42e
 Clarion,Cigarette,medium,1,Cigarette 1,one vehicle only,69f61675,7146f599 b54eb391 b624a8e8 bb8496c5
 Classique,Oldsmobile,medium,1,Oldsmobile 1,one vehicle only,75d5817e,12a79414
 Coil,Tesla,medium,1,Tesla 1,one vehicle only,705b85bd,021d2fa6 257ab9ba
 Crest,Crescent,medium,1,Crescent 1,one vehicle only,847b0052,9d918fde
-Decker,Eurocopter,medium,1,Eurocopter 1,one vehicle only,4deba2cd,
-Declasse,Chevrolet,high,22,Chevrolet 19; Shelby 1; Buick 1,,8e3131d9,15be1d9d 3a68e9dc
+Decker,Airbus Helicopters,medium,1,Airbus Helicopters 1,one vehicle only,4deba2cd,
+Declasse,Chevrolet,high,22,Chevrolet 20; Shelby 1; Buick 1,,8e3131d9,15be1d9d 3a68e9dc
 Del Perro,Crestline,medium,2,Crestline 1,one vehicle only,43245fb3,959d0f89
 Dingus,Highfield,medium,3,Highfield 1,one vehicle only,2bbea605,98c8ac45
 Dinka,Honda,high,6,Honda 5; Polaris 1,,f6cc87d3,2377b910 80954f5b
@@ -28,31 +28,31 @@ Dundreary,Lincoln,medium,3,Lincoln 3,,,2c051a39 5a2a2678 b49cc0db
 Emperor,,low,2,Mitsubishi 1; Lexus 1,"tie between Lexus, Mitsubishi",,28d643cd a5ea3d46
 Endurex,,low,1,,no vehicle of this make is identified,6b830dd5,679bc26f
 Fathom,Infiniti,medium,1,Infiniti 1,one vehicle only,377360e3,faa8e777
-Gallivanter,Range Rover,high,2,Range Rover 2,,,0d7e0d21 77689a22 928d8f43
+Gallivanter,Land Rover,high,2,Land Rover 2,,,0d7e0d21 77689a22 928d8f43
 Granforma,Italdesign,medium,1,Italdesign 1,one vehicle only,60d20b39,1b1ba85c
 Grotti,Ferrari,high,3,Ferrari 3,,3d60c83d,c46b7af9 ee28c092
-Hauners,,low,6,Sikorsky 1; Lockheed Martin 1,"tie between Lockheed Martin, Sikorsky",b91e5321,
+Hauners,,low,6,BAE Systems 1; Sikorsky 1; Lockheed Martin 1,"tie between BAE Systems, Lockheed Martin, Sikorsky",b91e5321,
 Hulls,,low,4,De Hoop 1; Crusader Boats 1; Water Taxi Miami 1,"tie between Crusader Boats, De Hoop, Water Taxi Miami",fb5edf64,986902a5
-HVY,,low,5,Clark 1; Caterpillar 1,"tie between Caterpillar, Clark",a7bccf23,1eed2c5b
+HVY,,low,5,Clark 1; Caterpillar 1; JCB 1,"tie between Caterpillar, Clark, JCB",a7bccf23,1eed2c5b
 Imponte,Pontiac,high,2,Pontiac 2,,a449dad3,67670af9 91a5156d
-Interstate,International,medium,4,International 3; Chevrolet 1,,f868a755,f674ddef
+Interstate,International,medium,4,International 3; International Harvester 1,,f868a755,f674ddef
 Invetero,Chevrolet,high,3,Chevrolet 3,,,1c21a948 4fb08e27 7c740677
 Jack Sheepe,John Deere,medium,3,John Deere 1,one vehicle only,88a6fd89,3b6c96cd
 JoBuilt,,low,3,Freightliner 1; GMC 1; Peterbilt 1,"tie between Freightliner, GMC, Peterbilt",fe9efef6,91a21402
 Karin,Toyota,medium,8,Toyota 6; Lexus 1; Infiniti 1,,2283966d,458f1336 c0a77251
-Lapwing,Cessna,low,5,Cessna 2; Extra 1; de Havilland Canada 1,no clear majority,e179d184,
+Lapwing,Cessna,low,5,Cessna 2; Air Tractor 1; Extra 1; de Havilland Canada 1,no clear majority,e179d184,
 LCC,Orange County Choppers,medium,1,Orange County Choppers 1,one vehicle only,9b6071a7,e78964ea
-Lure Predator,Contender,medium,2,Contender 1,one vehicle only,,b23a2321 e5e2d445
-Maibatsu,Mitsubishi,low,9,Mitsubishi 3; Club Car 2; Pride 1; Isuzu 1; KTM 1; Yamaha 1,no clear majority,64a6746f,cb04ef25 e53c3b7e
+Lure Predator,,low,2,Carolina Skiff 1; Contender 1,"tie between Carolina Skiff, Contender",,b23a2321 e5e2d445
+Maibatsu,Mitsubishi,low,9,Mitsubishi 3; Club Car 2; Pride Mobility 1; Isuzu 1; KTM 1; Yamaha 1,no clear majority,64a6746f,cb04ef25 e53c3b7e
 Mammoth,,low,2,de Havilland Canada 1; Hummer 1,"tie between Hummer, de Havilland Canada",a0be9a09,c7f27336 d1e514d0
 Mer-Can,,low,2,Polaris 1; Can-Am 1,"tie between Can-Am, Polaris",3d9cc777,
-MTL,,low,4,American 1; Caterpillar 1; International 1; Pierce 1,"tie between American, Caterpillar, International, Pierce",ace947d1,6a70795a
+MTL,,low,4,American Hoist & Derrick 1; Caterpillar 1; International 1; Pierce 1,"tie between American Hoist & Derrick, Caterpillar, International, Pierce",ace947d1,6a70795a
 Nagasaki,Yamaha,low,6,Yamaha 3; Ducati 1; Sikorsky 1,no clear majority,acd7918c,9be9ad17 e7c4385a
 Obey,Audi,high,4,Audi 3,,c1f2e09d,82d576b2 9eca3616
 Ocelot,Jaguar,medium,1,Jaguar 1,one vehicle only,e70fdae9,33a652a9 fee672be
 Osprey,Fleetwood,medium,1,Fleetwood 1,one vehicle only,b8d2287f,
 Pegassi,Lamborghini,high,4,Lamborghini 4,,bc06a36a,2045abe8 f977ee21
-Pfister,Porsche,high,5,Porsche 4; Rauh-Welt 1,,55176180,cff5584e ee04c767
+Pfister,Porsche,high,5,Porsche 5,,55176180,cff5584e ee04c767
 Piccia,Pininfarina,medium,1,Pininfarina 1,one vehicle only,f6776436,a0f02d23
 Principe,Ducati,high,3,Ducati 3,,fbcea1b7,f4cd7393
 Progen,McLaren,medium,1,McLaren 1,one vehicle only,ad7b0d61,5a793a57 d65e181a
@@ -62,16 +62,16 @@ Schyster,Chrysler,medium,3,Chrysler 2; AMC 1,,844f38f7,53e61310 83377064
 Seashark,Sea-Doo,high,3,Sea-Doo 3,,c2974024,24e3e80e fef0efca
 Shift-E,Bird,medium,1,Bird 1,one vehicle only,131d0f7f,
 Shitzu,Cigarette,medium,1,Cigarette 1,one vehicle only,a543bd1c,c86d7f1c fd20647a
-Sirius,Mercury,medium,2,Mercury 2,,60bc6183,efdd49f4
-Speeder,Cherubini,medium,1,Cherubini 1,one vehicle only,0dc60d2b,7d721bb9 8c01da97
+Sirius,Mercury,high,2,Mercury 2,,60bc6183,efdd49f4
+Speeder,Frauscher,medium,1,Frauscher 1,one vehicle only,0dc60d2b,7d721bb9 8c01da97
 Stanley,,low,1,,no vehicle of this make is identified,8a4450cc,e9bd9d71
-Taci,Vespa,medium,1,Vespa 1,one vehicle only,9e9cfc9d,
+Taci,Piaggio,medium,1,Piaggio 1,one vehicle only,9e9cfc9d,
 Truffade,Bugatti,medium,1,Bugatti 1,one vehicle only,388872ff,cb5880eb d8fb9f35
 Tuff,,low,1,,no vehicle of this make is identified,929ff5d0,
-Vapid,Ford,high,30,Ford 27; Chevrolet 1,,d425fe2c,b8d1dbe2 ea309838 fc18d3d1
+Vapid,Ford,high,30,Ford 28; AGC (American Custom Golf Cars) 1,,d425fe2c,b8d1dbe2 ea309838 fc18d3d1
 Walter,Citi Bike,medium,3,Citi Bike 1,one vehicle only,0fc98b60,
-Western,Harley-Davidson,high,5,Harley-Davidson 3,,705f9089,40a2a789
-Whiffler,,low,4,New Flyer 1; MCI 1,"tie between MCI, New Flyer",2f043da1,
+Western,Harley-Davidson,high,5,Harley-Davidson 4,,705f9089,40a2a789
+Whiffler,,low,4,NABI 1; New Flyer 1; MCI 1,"tie between MCI, NABI, New Flyer",2f043da1,
 Willard,Buick,low,5,Buick 3; Fleetwood 1; Rexhall 1,no clear majority,737daec2,9fbb29b5 a0fb0333
 XTRX,,low,1,,no vehicle of this make is identified,2b29b7f6,
 Übermacht,BMW,high,5,BMW 5,,,9f5deaea c616f66c cf7f6c89
