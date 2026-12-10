@@ -7,7 +7,43 @@ Real make and model names instead of the invented ones, for **GTA 6** on a jailb
 |---|---|
 | Game version | **01.002.001** (`PPSA38500`) - all addresses are fixed, other versions do not work |
 | Console | PS5 with jailbreak and `elfldr` (port 9021) |
-| Status | 10.12.2026 - **it works on a console: 958 names written into a running German game, and taken back again ([results](docs/console-results.md)).** Tried in free roam only There is a name list, a generator for the replacement table, a payload that only reads, and an installer with undo that has only been tested on the PC against a fake game |
+| Status | 10.12.2026 - **it works on one console: 958 names written into a running German game, and taken back again ([results](docs/console-results.md)).** Tried in free roam only; missions, cutscenes and loading a save have not been tried. Early version - save your game first |
+
+## Download and use
+
+Take the files from the [latest release](../../releases/latest):
+
+| File | For |
+|---|---|
+| `gta6-carnames-de.elf` | a game set to **German**. This is the build that ran on a console |
+| `gta6-carnames-en.elf` | a game set to **English**. Built from the same list, **never run on a console** |
+| `gta6-carnames-undo.elf` | takes every change back |
+| `gta6-carnames-probe.elf` | changes nothing; checks the game and writes a report (for another language, or when something does not work) |
+
+1. **Save your game.** The mod writes into a running game.
+2. Start GTA 6, load your save, and wait two minutes - a freshly started game is left alone.
+3. Send the file to the PS5, port 9021, with whatever you send payloads with:
+   `nc <PS5-IP> 9021 < gta6-carnames-de.elf`
+4. After about a minute a notification says how many names were written. The payload stays
+   loaded and looks every few seconds for text the game has loaded since.
+
+To go back: send `gta6-carnames-undo.elf`, or restart the game. Nothing is written to disk
+in the game's folder, so **after every start of the game the payload has to be sent again.**
+
+What you need, and what was tested:
+
+| | Needed | Tested |
+|---|---|---|
+| Game | GTA 6 **01.002.001** (`PPSA38500`). The payload checks the code it relies on and writes nothing into any other build | the B6 backport of 01.002.001 |
+| Firmware | any on which your jailbreak runs `elfldr` and the game above - the mod itself knows nothing about the firmware | **9.60 only** |
+| Language | German or English. In another language most texts differ and are left alone | German |
+| Other mods | - | loads beside [gta6-blinker](https://github.com/haki6661/gta6-blinker). VI-Patch and CheatRunner: not tried |
+
+Known limits: about 20 vehicles whose real brand is not the brand of their make keep their
+game name; a make's name can still be the old one on a screen nobody has looked at; a name is
+somebody's identification by looks, not a fact (see [data/README.md](data/README.md)). If the
+game crashes, restart it - everything is gone then - and please open an issue with
+`/data/gta6-carnames/install.log`.
 
 ## Where it stands
 
