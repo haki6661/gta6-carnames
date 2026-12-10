@@ -29,7 +29,9 @@
 #define MAX_TABLES   8192
 #define MAX_GROUPS   (1u << 16)      /* 65536 groups = 1 M slots; the largest table has ~37 k rows */
 #define TEXT_MAX     160
+#ifndef WATCH_S
 #define WATCH_S      600
+#endif
 #define WATCH_STEP_S 2
 #define SENTINELS    12
 

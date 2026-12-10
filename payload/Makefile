@@ -8,7 +8,7 @@ PROBE  := gta6-carnames-probe.elf
 CFLAGS := -std=gnu11 -Wall -Wextra -O2
 all: $(PROBE)
 # The probe includes only common.h, which has no write function: read only.
-$(PROBE): probe.c common.h names.h
+$(PROBE): probe.c common.h addresses.h names.h
 	$(CC) $(CFLAGS) -o $@ probe.c
 clean:
 	rm -f $(PROBE)

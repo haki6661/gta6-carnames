@@ -42,7 +42,8 @@ none of it was checked in the game. See [data/README.md](data/README.md).
 | [`data/unmatched.csv`](data/unmatched.csv) | rows of the source lists that match no model of the game; not used |
 | [`tools/carnames.py`](tools/carnames.py) | computes the hashes and builds the replacement table |
 | [`payload/probe.c`](payload/probe.c) | **read-only** payload: checks every address and every row of the table against the running game |
-| [`payload/common.h`](payload/common.h) | finding the game, the addresses, reading its memory. No write function |
+| [`payload/common.h`](payload/common.h), [`addresses.h`](payload/addresses.h) | finding the game and reading its memory, no write function; every address the project uses |
+| [`tests/`](tests) | runs the probe on the PC against a fake game laid out like the real one (`tests/run.sh`) |
 | [`docs/`](docs) | the findings, the design, the measurement plan |
 
 ## Building
@@ -54,6 +55,7 @@ Needs Python 3 and, for the payload, the
 python3 tools/carnames.py selftest
 python3 tools/carnames.py gen --level high      # payload/names.h and build/names.bin
 payload/build_wsl.sh                            # the same, then payload/gta6-carnames-probe.elf
+tests/run.sh                                    # the probe against a fake game, on the PC
 ```
 
 `--level high` takes only names that two independent sources agree on, `medium` adds the
