@@ -155,8 +155,12 @@ static int pool_prepare(pid_t pid)
  * 3.5 minutes). A table's entries lie in one block and its texts in another, so the first
  * look at a table reads whole 64 KiB pieces and answers from them. What is about to be
  * written is always read again directly. */
-#define BLK      0x10000ULL
-#define BLK_MAX  128                    /* 8 MiB; the largest table needs about 60 */
+/* One memory page of the PS5 (16 KiB) per piece, never more: a read that runs over the end of
+ * a mapping came back from the kernel as done, with the rest of the buffer untouched (seen on
+ * the console with 64 KiB pieces at the end of the game's image, 2026-12-10). A page is
+ * mapped as a whole or not at all. */
+#define BLK      0x4000ULL
+#define BLK_MAX  640                    /* 10 MiB; the largest table needs about 250 */
 static struct { uint64_t base; uint8_t *mem; int bad; } g_blk[BLK_MAX];
 static int g_blks;
 static void blk_reset(void)
@@ -169,7 +173,7 @@ static const uint8_t *blk_get(pid_t pid, uint64_t base)
     for (int i = 0; i < g_blks; ++i)
         if (g_blk[i].base == base) return g_blk[i].bad ? NULL : g_blk[i].mem;
     if (g_blks == BLK_MAX) return NULL;
-    uint8_t *m = malloc(BLK);
+    uint8_t *m = calloc(1, BLK);         /* zeroed: nothing stale can pass for game memory */
     const int bad = !m || rd(pid, base, m, BLK) != 0;
     if (bad) { free(m); m = NULL; }
     g_blk[g_blks].base = base; g_blk[g_blks].mem = m; g_blk[g_blks].bad = bad;
@@ -318,8 +322,7 @@ static int do_table(pid_t pid, const struct table *tab, struct tally *t, struct 
         if (locate(crd, pid, e, row->variant, &en.text_slot, &en.text) != 0) { ++t->not_plain; continue; }
         if (text_via(crd, pid, en.text, cur, sizeof(cur)) != 0) { ++t->other; continue; }
         if ((row->own && en.text == row->own) || strcmp(cur, row->now) == 0) {
-            struct mark m = {en.text_slot, en.text, {0}};
-            memcpy(m.head, cur, 8);                 /* cur is zero-filled behind the text */
+            const struct mark m = {en.text_slot, en.text, {0}};     /* its bytes are read later */
             if (!ours_now++) first = m;
             if (ours_now % 2) mid = last;           /* trails at about half */
             last = m;
@@ -346,7 +349,12 @@ static int do_table(pid_t pid, const struct table *tab, struct tally *t, struct 
     }
     blk_reset();
     marks->n = 0;
-    if (ours_now) { marks->m[0] = first; marks->m[1] = ours_now > 2 ? mid : last; marks->m[2] = last; marks->n = 3; }
+    if (ours_now) {
+        marks->m[0] = first; marks->m[1] = ours_now > 2 ? mid : last; marks->m[2] = last; marks->n = 3;
+        /* The eight bytes each mark is checked by, read the same way the check reads them. */
+        for (int i = 0; i < 3; ++i)
+            if (rd(pid, marks->m[i].ptr, marks->m[i].head, 8) != 0) marks->n = 0;
+    }
     /* Rows with another text or of another class stay as they are until the table is loaded
      * anew, and that shows in its address or in the marks. */
     *quiet = !todos && t->failed == before.failed && ours_now > 0;
@@ -428,6 +436,27 @@ static int switch_edition(pid_t pid, int to)
     return 1;
 }
 
+/* A stretch of memory read page by page (16 KiB), see BLK. */
+static int rd_pages(pid_t pid, uint64_t addr, uint8_t *dst, size_t len)
+{
+    while (len) {
+        size_t n = (size_t)(BLK - (addr & (BLK - 1)));
+        if (n > len) n = len;
+        if (rd(pid, addr, dst, n) != 0) return -1;
+        addr += n; dst += n; len -= n;
+    }
+    return 0;
+}
+
+/* A pointer into the game's memory worth following: not null, 8-byte aligned, in user space. */
+static int plausible(uint64_t p)
+{
+    return p >= 0x10000 && p < 0x800000000000ull && !(p & 7);
+}
+
+#define LOOK_EVERY 6           /* a slot in use without a table is looked at every sixth pass */
+static uint32_t g_pass;
+
 static int pass(pid_t pid, struct tally *t, int full)
 {
     memset(t, 0, sizeof(*t));
@@ -437,17 +466,57 @@ static int pass(pid_t pid, struct tally *t, int full)
         g_seen = calloc(g_count, sizeof(*g_seen)); g_seen_n = g_seen ? g_count : 0;
         if (!g_seen) return -1;
     }
+    /* The bitmap of slots in use and the slots themselves, in a few reads instead of two per
+     * slot: the pool has 2,750 slots, and a read costs about 4 ms. */
+    const size_t nb = (g_count + 7) / 8, ns = (size_t)g_count * g_stride;
+    uint8_t *bits = malloc(nb ? nb : 1), *slots = malloc(ns ? ns : 1);
+    if (!bits || !slots || rd_pages(pid, g_alive, bits, nb) != 0 || rd_pages(pid, g_storage, slots, ns) != 0) {
+        free(bits); free(slots);
+        return -1;
+    }
+    ++g_pass;
     for (uint32_t i = 0; i < g_count; ++i) {
         struct table tab;
-        if (table_head(pid, i, &tab) != 0) { memset(&g_seen[i], 0, sizeof(g_seen[i])); continue; }
-        ++t->tables;
         struct seen *s = &g_seen[i];
+        uint64_t object = 0;
+        if ((bits[i >> 3] >> (i & 7)) & 1) memcpy(&object, slots + (size_t)i * g_stride, 8);
+        if (!object) { memset(s, 0, sizeof(*s)); continue; }
+        if (!full && s->object == object) {
+            /* The slot points to the object it pointed to last time. */
+            if (s->map && !s->ours) { ++t->tables; continue; }         /* a table without our labels */
+            if (s->map && s->quiet && marks_hold(pid, &s->marks)) {    /* ours, and as we left it */
+                ++t->tables; t->already += s->ours; continue;
+            }
+            /* In use but no table loaded there last time: most slots are like that. Look at a
+             * sixth of them in every pass. */
+            if (!s->map && (i + g_pass) % LOOK_EVERY != 0) continue;
+        }
+        /* The copy of the slots can be half a minute old by now, and the game frees and
+         * loads tables all the time. Before a pointer from it is followed, the slot is read
+         * again, so that the pointer is as fresh as it was when every slot was read singly. */
+        if (rd(pid, g_storage + (uint64_t)i * g_stride, &object, 8) != 0 || !plausible(object)) {
+            memset(s, 0, sizeof(*s));
+            continue;
+        }
+        memset(&tab, 0, sizeof(tab));
+        tab.index = i; tab.object = object;
+        uint8_t head[16];
+        tab.map = rd64(pid, object);
+        if (!plausible(tab.map)) tab.map = 0;
+        if (tab.map && rd(pid, tab.map, head, sizeof(head)) == 0) {
+            memcpy(&tab.groups, head, 4); memcpy(&tab.group_base, head + 8, 8);
+        }
+        if (!tab.map || !tab.groups || !plausible(tab.group_base) || tab.groups > MAX_GROUPS || (tab.groups & (tab.groups - 1))) {
+            memset(s, 0, sizeof(*s)); s->object = object;              /* in use, nothing loaded */
+            continue;
+        }
+        ++t->tables;
         const int same = s->object == tab.object && s->map == tab.map &&
                          s->group_base == tab.group_base && s->groups == tab.groups;
         if (same && !s->ours && !full) continue;         /* has not moved, and nothing of ours in it */
         /* has not moved, everything in it was ours last time, and three of our texts still are */
         if (same && s->quiet && !full && marks_hold(pid, &s->marks)) { t->already += s->ours; continue; }
-        if (!same && s->object && g_mark_notes++ < 12)
+        if (!same && s->map && g_mark_notes++ < 12)
             out("  pool slot %u has moved: object %llx (was %llx), map %llx (was %llx), groups %u (was %u), "
                 "group base %llx (was %llx)", i, (unsigned long long)tab.object, (unsigned long long)s->object,
                 (unsigned long long)tab.map, (unsigned long long)s->map, tab.groups, s->groups,
@@ -483,14 +552,15 @@ static int pass(pid_t pid, struct tally *t, int full)
         free(tab.copy);
         *s = (struct seen){tab.object, tab.map, tab.group_base, tab.groups, ours, quiet, marks};
     }
+    free(bits); free(slots);
     return 0;
 }
 
-static void say(int n, const struct tally *t)
+static void say(int n, const struct tally *t, long took)
 {
-    out("pass %d: %d tables (%d read), %d of our labels seen; written %d over the old text, %d by pointer; "
+    out("pass %d (%ld s): %d tables (%d read), %d of our labels seen; written %d over the old text, %d by pointer; "
         "%d already ours, %d with another text, %d not of the expected class, %d without room, %d failed, %d given up",
-        n, t->tables, t->read, t->seen, t->done_text, t->done_ptr, t->already, t->other, t->not_plain,
+        n, took, t->tables, t->read, t->seen, t->done_text, t->done_ptr, t->already, t->other, t->not_plain,
         t->no_room, t->failed, t->gave_up);
 }
 
@@ -508,7 +578,7 @@ int main(void)
     mkdir(OUT_DIR, 0777);
     g_log = fopen(OUT_LOG, "a");
     out("---- gta6-carnames installer (%s, %d language tables) ----", INSTALL_WHAT, (int)EDITION_COUNT);
-    g_ed = NULL; g_pool_ok = 0; g_mark_notes = 0;
+    g_ed = NULL; g_pool_ok = 0; g_mark_notes = 0; g_pass = 0;
 
     const int lock = lock_take();                    /* one installer at a time, from the first moment */
     if (lock < 0) { notify("Car names: already running"); return 0; }
@@ -532,9 +602,10 @@ int main(void)
     struct tally t, sum; memset(&sum, 0, sizeof(sum));
     int misses = 0;
     for (int n = 1; ; ++n) {
+        const time_t began = time(NULL);
         const int pr = pass(pid, &t, n == 1 || n % FULL_EVERY == 0);
         if (pr != 0) out("pass %d: pool not readable", n);
-        else if (n == 1 || t.done_text || t.done_ptr || t.failed) say(n, &t);
+        else if (n <= 4 || n % FULL_EVERY == 0 || t.done_text || t.done_ptr || t.failed) say(n, &t, (long)(time(NULL) - began));
         sum.done_text += t.done_text; sum.done_ptr += t.done_ptr; sum.failed += t.failed;
         if (n == 1) {
             if (pr != 0) notify("Car names: text tables not readable - nothing written yet");
