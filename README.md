@@ -9,6 +9,13 @@ Real make and model names instead of the invented ones, for **GTA 6** on a jailb
 | Console | PS5 with jailbreak and `elfldr` (port 9021) |
 | Status | 10.12.2026 - **it works on one console: 958 names written into a running German game, and taken back again ([results](docs/console-results.md)).** Tried in free roam only; missions, cutscenes and loading a save have not been tried. Early version - save your game first |
 
+| | |
+|---|---|
+| ![BMW '85 E30 M3 in the vehicle card](screenshots/bmw-e30-m3.jpg) | ![Toyota Tundra in the vehicle card](screenshots/toyota-tundra.jpg) |
+| ![Chevrolet '98 Express in the vehicle card](screenshots/chevrolet-express.jpg) | ![Dodge Challenger Demon in the vehicle card](screenshots/dodge-challenger-demon.jpg) |
+
+Screenshots from the console, English game, v0.2.0.
+
 ## Download and use
 
 Take the files from the [releases page](https://github.com/haki6661/gta6-carnames/releases):
