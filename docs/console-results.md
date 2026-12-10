@@ -33,3 +33,20 @@ What follows from it:
   feared: texts are not freed one by one.
 - Still open: entries with variants, the 63 further labels, what a mission does to the tables,
   the nine small bss gaps, and everything about writing.
+
+## 2026-12-10 - first write: the in-place build
+
+`gta6-carnames-inplace.elf` (commit `c1f0339`, table built from the console's German texts),
+sent into the same run of the game, 28 minutes after the probe.
+
+| | |
+|---|---|
+| First pass | 45 seconds for 69 loaded tables, all read once |
+| Our labels seen | 818 |
+| Written over the old text | **382**, every one read back as written |
+| Failed | 0 |
+| Left alone | 407 need a longer text (not part of this build), 29 are entries with variants, 0 had an unexpected text |
+| Journal | 382 records |
+| Afterwards | the installer stays resident and has had nothing more to write; the console answers, the game runs |
+
+Not yet looked at: which screen shows which name, and the undo.
