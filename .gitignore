@@ -3,3 +3,4 @@ payload/names.h
 build/
 *.elf
 __pycache__/
+payload/install.h

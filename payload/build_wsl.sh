@@ -14,4 +14,4 @@ python3 tools/carnames.py gen --level "${1:-medium}"
 cd payload
 make clean >/dev/null
 make
-ls -la gta6-carnames-probe.elf
+ls -la *.elf

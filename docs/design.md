@@ -47,43 +47,67 @@ hash the generator stops; a label known by name beats the same hash found by tex
 
 | Build | Rows | `names.bin` | Fit over the old text | Need memory of their own |
 |---|---|---|---|---|
-| `--level high` | 434 | 10.3 KB | 186 (+112 shared) | 136 rows, 85 texts, 1,751 bytes |
-| `--level medium` (default) | 868 | 20.4 KB | 375 (+216) | 277 rows, 167 texts, **3,340 bytes** |
-| `--level medium --mismatch keep` | 944 | 22.3 KB | 406 (+247) | 291 rows, 180 texts, 3,644 bytes |
+| `--level high` | 430 | 10.3 KB | 182 | 248 rows (92 of them shared), 95 texts, 1,890 bytes |
+| `--level medium` (default) | 864 | 20.3 KB | 371 | 493 rows (178 shared), 187 texts, **3,591 bytes** |
+| `--level medium --mismatch keep` | 940 | 22.3 KB | 402 | 538 rows (204 shared), 202 texts, 3,920 bytes - too much |
 
-"Shared" rows point into the end of a text that was written in place: `Mustang` into the
-`Ford Mustang` that replaced `Vapid Dominator`.
+"Shared" rows point into the end of another text in own memory: `'65 Riviera` into
+`Buick '65 Riviera`. They do not point into a text that was written over an old one: that
+buffer belongs to the game and can go away with its table.
 
 These numbers move with every correction of the data; run the generator for the current ones.
 
-## The installer (not written yet)
+## The installer
 
-A payload that stays running, in the pattern of gta6-blinker's `main.c`: find GTA 6, wait out
-the grace period, check the load address, then check the same fingerprints as the probe and
-refuse on any difference. After that, once a second:
+Written, built and tested on the PC against a fake game (`tests/test_install.c`); **not yet
+run on a console**. Three payloads, all from `payload/`:
 
-1. Read the pool and, for each row, find the entry (as `payload/probe.c` does).
-2. Skip the entry unless its vtable is the plain one and its text equals the row's old text.
-   An entry that already has the new text is done.
-3. If the new text is not longer than the old one, write it over the old one, terminator
-   included. Otherwise place it once in own memory and write the pointer at `entry + 8`.
-4. Log every write as address, old bytes, new bytes to `/data/gta6-carnames/journal`.
+| Payload | What |
+|---|---|
+| `gta6-carnames-inplace.elf` | writes only the texts that fit over the old one. No pointer is changed, no free memory used. The one to try first |
+| `gta6-carnames.elf` | all rows: the longer texts go into the bss gaps and the entry's text pointer is turned to them |
+| `gta6-carnames-undo.elf` | stops the installer and takes back every write from the journal |
 
-Loading the payload a second time undoes the journal in reverse order and removes it - "load
-once switches on, load again switches off", as with the blinker. Restarting the game undoes
-everything anyway: nothing is written to disk in the game's folder.
+The installer (`install.c`) finds GTA 6, waits out the grace period and checks the load
+address like the probe, then:
 
-What the measurements still have to decide: the repeat interval, whether writing without the
-text lock is safe (alternative: write only while the lock word at `0xE76B330` reads free), and
-what happens to entries with variants. See [measurement-plan.md](measurement-plan.md).
+1. Checks the fingerprints of the four text functions and the two vtable slots. Any difference:
+   it writes nothing and says so.
+2. Opens the journal for this run of the game (`/data/gta6-carnames/journal.bin`).
+3. Puts the longer texts into the bss gaps. Each place must hold zeros or already our text;
+   if one holds anything else, no pointer is changed in this run (the in-place rows still are).
+4. One pass: every loaded table, every row of `install.h`. An entry is touched only when it is
+   of the plain class and its text is exactly the row's old text. A text that fits is written
+   over the old one, terminator included; a longer one is reached by writing the pointer at
+   `entry + 8`. Each write is journalled and flushed before it is made, and read back after.
+5. Repeats the pass every 20 seconds, because the game loads and drops text tables, until the
+   game ends or the undo payload asks it to stop. It notifies once, after the first pass.
+
+The undo (`undo.c`) walks the journal backwards and restores a place only when it still holds
+exactly what the journal says was written there. The texts in the bss gaps are zeroed last, and
+only when no pointer was left turned to them. Restarting the game undoes everything anyway:
+nothing is written to disk in the game's folder.
+
+`journal.h` holds the project's only write function. The probe does not include it.
+
+Known gaps, for the console to decide ([measurement-plan.md](measurement-plan.md)):
+
+- **A pointer into the bss gaps may be freed by the game** when it drops a table. VI-Patch
+  turns the same pointer for its radio texts, which suggests the game copes, but it is not
+  measured. That is why the in-place build exists.
+- Writing happens without the game's text lock (`0xE76B330`). A reader can see a half-written
+  text for one frame; whether anything worse can happen is not known.
+- Entries with variants are left alone.
+- Each pass copies every loaded table (about 17 bytes per entry) through the kernel. If that
+  shows as a stutter, the interval has to grow or the pass has to look only at new tables.
 
 ## Where longer texts live
 
 | Place | Size | Good for | Catch |
 |---|---|---|---|
 | over the old text | - | every text that is not longer | none known. That the text pages are writable is taken from VI-Patch, which writes there |
-| bss gap `0xE7C56D0`-`0xE7C6000` | 2,352 bytes | the `high` build alone (1,751 bytes) | nobody claims it in VI-Patch's `src/caves.map` today; zero-initialised, so read it before use |
-| the remaining bss gaps | 1,428 bytes in nine pieces | together with the big one 3,780 bytes: the `medium` build (3,340 bytes, 440 left) and `medium --mismatch keep` (3,644) | pieces of 80 to 280 bytes between other mods' blocks (`BSS_GAPS` in `addresses.h`); no text is longer than a piece, the generator packs them to check. A new VI-Patch mod may claim one |
+| bss gap `0xE7C56D0`-`0xE7C6000` | 2,352 bytes | the `high` build alone (1,890 bytes) | nobody claims it in VI-Patch's `src/caves.map` today; zero-initialised, so read it before use |
+| the remaining bss gaps | 1,428 bytes in nine pieces | together with the big one 3,780 bytes: the `medium` build (3,591 bytes, 189 left); `medium --mismatch keep` (3,920) does not fit | pieces of 80 to 280 bytes between other mods' blocks (`BSS_GAPS` in `addresses.h`); no text is longer than a piece, the generator packs them to check. A new VI-Patch mod may claim one |
 | a block mapped into the game | as needed | the `medium` build and anything bigger | needs code run inside the game once to call `mmap`. VI-Patch does that with a 127-byte one-shot loader and keeps `0xE800000`-`0xE840000`; a block of our own would have to sit elsewhere |
 
 So: **the build is `medium`** (decided 2026-12-10: the plausible names go in too) **and

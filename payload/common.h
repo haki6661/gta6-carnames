@@ -4,7 +4,8 @@
  * the addresses in the game and **reading** from game memory.
  *
  * There is deliberately no write function here. A payload that includes only this header
- * cannot change the game, not even by accident. Whoever wants to write brings their own.
+ * (and tables.h) cannot change the game, not even by accident. The one write function of the
+ * project is in journal.h, next to the journal that records every write.
  *
  * Each program sets its own OUT_LOG before including and opens g_log itself.
  *
@@ -14,6 +15,7 @@
 #define COMMON_H
 
 #include <errno.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>

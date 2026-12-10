@@ -32,6 +32,8 @@ VEHICLES = os.path.join(ROOT, "data", "vehicles.csv")
 MAKES = os.path.join(ROOT, "data", "makes.csv")
 NAMES_H = os.path.join(ROOT, "payload", "names.h")
 NAMES_BIN = os.path.join(ROOT, "build", "names.bin")
+INSTALL_H = os.path.join(ROOT, "payload", "install.h")
+IMG_BASE = 0x400000
 
 LEVELS = {"high": 0, "medium": 1, "low": 2}
 KIND_NAME, KIND_MAKE, KIND_PROG = 0, 1, 2
@@ -48,18 +50,22 @@ BSS_GAPS = [(0xE7C56D0, 2352), (0xE7C6C10, 176), (0xE7C6F88, 120), (0xE7C70F0, 1
 POOL_BYTES = BSS_GAPS[0][1]
 
 
-def pack(sizes):
-    """Longest text first into the first gap that still has room; (gaps used, bytes left over)."""
-    free = [n for _, n in BSS_GAPS]
-    for n in sorted(sizes, reverse=True):
-        for i, f in enumerate(free):
-            if n <= f:
-                free[i] -= n
+def pack(texts):
+    """Longest text first into the first gap that still has room.
+    Returns {text: RVA of its first byte}, or None when they do not fit."""
+    free = [[rva, n] for rva, n in BSS_GAPS]
+    at = {}
+    for t in sorted(texts, key=lambda t: (-len(t.encode("utf-8")), t)):
+        n = len(t.encode("utf-8")) + 1
+        for f in free:
+            if n <= f[1]:
+                at[t] = f[0]
+                f[0] += n
+                f[1] -= n
                 break
         else:
             return None
-    used = max((i for i, (g, f) in enumerate(zip(BSS_GAPS, free)) if f < g[1]), default=-1) + 1
-    return used, sum(free)
+    return at
 
 
 def joaat(text):
@@ -322,7 +328,7 @@ def cmd_gen(args):
     #   row     u32 hash, u16 offset of "was", u16 offset of "now"   (offsets into the strings)
     #   strings NUL-terminated UTF-8, each distinct string once
     cut = LEVELS[args.level]
-    chosen = [r for r in rows if r[2] <= cut]
+    chosen = [r for r in rows if r[2] <= cut and r[3] != r[4]]     # "Kayak" stays "Kayak"
     pool, offs = bytearray(), {}
 
     def put(s):
@@ -338,40 +344,73 @@ def cmd_gen(args):
     with open(NAMES_BIN, "wb") as f:
         f.write(head + body + bytes(pool))
 
-    # What it costs in the game. A text that is not longer than the one it replaces can be
-    # written over it; a longer one needs memory of its own, once per distinct text.
-    # A longer text does not need memory either when it is the end of a text that was written
-    # in place: "Mustang" can point into the "Ford Mustang" that replaced "Vapid Dominator".
+    # What it costs in the game. A text that is not longer than the one it replaces is
+    # written over it; a longer one needs memory of its own, once per distinct text. A text
+    # that is the end of another text in own memory points into that one: "'65 Riviera" into
+    # "Buick '65 Riviera". (Not into a text written in place: that buffer is the game's and
+    # can go away with its table.)
     def size(t):
         return len(t.encode("utf-8"))
-    placed = {now for _, _, _, was, now in chosen if size(now) <= size(was)}
     longer = {now for _, _, _, was, now in chosen if size(now) > size(was)}
-    shared = {t for t in longer if any(p.endswith(t) for p in placed)}
-    longer -= shared
-    # The same holds among the texts in own memory: "Riviera" is the end of "Buick Riviera".
-    inner = {t for t in longer if any(p != t and p.endswith(t) for p in longer)}
-    longer -= inner
-    shared |= inner
-    pool_need = sum(size(t) + 1 for t in longer)
+    inner = {t: max((p for p in longer if p != t and p.endswith(t)), key=size, default=None) for t in longer}
+    inner = {t: p for t, p in inner.items() if p}
+    whole = longer - set(inner)
+    pool_need = sum(size(t) + 1 for t in whole)
+    at = pack(whole)
     kinds = collections.Counter(r[1] for r in chosen)
     print("names.h   %d rows (all levels, every vehicle)" % len(every))
     print("names.bin %d rows at level %s and better: %d model names, %d makes, %d make+model"
           % (len(chosen), args.level, kinds[KIND_NAME], kinds[KIND_MAKE], kinds[KIND_PROG]))
     print("          %d bytes: 16 header + %d rows + %d strings" % (16 + len(body) + len(pool), len(body), len(pool)))
     in_place = sum(1 for r in chosen if size(r[4]) <= size(r[3]))
-    tail = sum(1 for r in chosen if size(r[4]) > size(r[3]) and r[4] in shared)
+    tail = sum(1 for r in chosen if size(r[4]) > size(r[3]) and r[4] in inner)
     print("in place  %d rows fit over the old text" % in_place)
-    print("shared    %d rows point into the end of another text, in place or in own memory" % tail)
-    fit = pack([size(t) + 1 for t in longer])
+    print("shared    %d rows point into the end of another text in own memory" % tail)
     total = sum(n for _, n in BSS_GAPS)
-    if pool_need <= POOL_BYTES:
-        where = "fits the big bss gap of %d" % POOL_BYTES
-    elif fit:
-        where = "fits the %d bss gaps of %d together, %d left" % (len(BSS_GAPS), total, fit[1])
-    else:
+    if at is None:
         where = "DOES NOT FIT the bss gaps of %d" % total
+    elif pool_need <= POOL_BYTES:
+        where = "fits the big bss gap of %d" % POOL_BYTES
+    else:
+        where = "fits the %d bss gaps of %d together, %d left" % (len(BSS_GAPS), total, total - pool_need)
     print("own memory %d rows need it: %d distinct texts, %d bytes - %s"
-          % (len(chosen) - in_place - tail, len(longer), pool_need, where))
+          % (len(chosen) - in_place - tail, len(whole), pool_need, where))
+
+    # install.h: what the installer writes. Addresses are absolute (image base 0x400000).
+    def own(now, was):
+        if size(now) <= size(was) or at is None:
+            return 0
+        if now in at:
+            return IMG_BASE + at[now]
+        parent = inner[now]
+        while parent in inner:              # the end of an end
+            parent = inner[parent]
+        return IMG_BASE + at[parent] + size(parent) - size(now)
+    with open(INSTALL_H, "w", encoding="utf-8", newline="\n") as f:
+        f.write("/* Generated by tools/carnames.py gen --level %s --mismatch %s - do not edit by hand.\n"
+                " * The rows the installer writes, and where the longer texts go. */\n"
+                "#ifndef INSTALL_H\n#define INSTALL_H\n#include <stddef.h>\n#include <stdint.h>\n"
+                "#define INSTALL_WHAT \"%s, %s\"\n"
+                "#define POOL_FITS %d\n"
+                "struct pool_text { uint64_t addr; const char *text; };\n"
+                "static const struct pool_text POOL[] = {\n"
+                % (args.level, args.mismatch, args.level, args.mismatch, 0 if at is None else 1))
+        for t, rva in sorted((at or {}).items(), key=lambda x: x[1]):
+            f.write("    {0x%xULL, %s},\n" % (IMG_BASE + rva, c_string(t)))
+        if not at:
+            f.write("    {0, \"\"},\n")
+        f.write("};\n#define POOL_TEXTS %d\n"
+                "struct install_row {\n"
+                "    uint32_t hash;      /* joaat of the label */\n"
+                "    uint8_t  kind;      /* 0 model name, 1 make, 2 make and model in one text */\n"
+                "    const char *was;    /* the text the game must have, else the row is left alone */\n"
+                "    const char *now;    /* the text to put there */\n"
+                "    uint64_t own;       /* 0: written over the old text; else: where the new text lives */\n"
+                "};\n"
+                "static const struct install_row INSTALL[] = {\n" % len(at or {}))
+        for h, kind, _, was, now in chosen:
+            f.write("    {0x%08xu, %d, %s, %s, 0x%xULL},\n" % (h, kind, c_string(was), c_string(now), own(now, was)))
+        f.write("};\n#define INSTALL_COUNT (sizeof(INSTALL) / sizeof(INSTALL[0]))\n#endif\n")
     for why, n in sorted(skipped.items()):
         print("skipped   %d x %s" % (n, why))
 
