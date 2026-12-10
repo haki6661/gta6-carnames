@@ -68,3 +68,7 @@ Same run of the game.
 
 Not yet known: what the screens show, whether the game copes when it drops a table whose
 pointers were turned (mission, cutscene, loading a save), and the undo of the pointer build.
+
+Seen in the game (Henk): the full build looks good. The installer has stayed resident and had
+nothing more to write. Whether a mission, a cutscene or loading a save was part of that look
+is not recorded.
