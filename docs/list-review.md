@@ -420,3 +420,16 @@ for Pulsebike, DZY 200, DZY 80, Sprayer and Spreader; they may not be in the rel
 
 Walter now has a Schwinn and a Citi Bike and therefore no brand of its own; its two bikes
 carry their brand in the name.
+
+### Decisions (2026-12-10)
+
+- Nagasaki is Yamaha (`medium`), after its GTA VI vehicles; the older games say Kawasaki.
+- The 26 vehicles whose real brand is not their make's stay out.
+- Two vehicles of one brand no longer share a name: `'15 Suburban` (Granger 3600LX) next to
+  `Suburban`, `'00 Durango` (Dorado; the game itself has a label "Dorado '00") next to
+  `Durango`, `'95 Explorer` (Montagne XL) next to `Explorer`, `'08 E-Series` (Speedo) next to
+  `E-Series`, `'95 Ram 1500` ('95 Bison 900) next to `'95 Ram`. The years come from the spans
+  the list names, except the Explorer's (our addition); "1500" for the Bison 900 is our
+  choice, no source names its weight class.
+- Left alike: Clarion and Squalo are both a Cigarette 38 Top Gun, under two different makes
+  of the game.
