@@ -29,13 +29,13 @@
       "id": "gta6-blinker",
       "name": "GTA 6 Blinker",
       "filename": "gta6-blinker.elf",
-      "url": "https://github.com/haki6661/gta6-blinker/releases/download/v1.2.3/gta6-blinker.elf",
-      "version": "1.2.3",
+      "url": "https://github.com/haki6661/gta6-blinker/releases/download/v1.2.4/gta6-blinker.elf",
+      "version": "1.2.4",
       "author": "haki6661",
-      "description": "Indicators come on when the navigation announces a turn (GTA 6 01.002.001). Run once to switch on, again to switch off. The game must be running, not paused.",
+      "description": "Indicators come on when the navigation announces a turn (GTA 6 01.002.001). Run once to switch on, again to switch off. Started here it waits until you are back in the game.",
       "category": "Game Patches",
-      "checksum": "89d7c02706e878203acec4805c1859132646e78bd274367a918f5f6105918e0f",
-      "last_update": "2026-12-09"
+      "checksum": "d93a14ca3ca2a98b3b9ecd3f88d55b91b023ae705e7530c6bb181d18a8b746ea",
+      "last_update": "2026-12-10"
     }
   ]
 }
