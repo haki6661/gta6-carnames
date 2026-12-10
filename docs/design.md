@@ -110,6 +110,7 @@ Known gaps, for the console to decide ([measurement-plan.md](measurement-plan.md
   could catch it half-written. The only cure without code in the game would be to stop the
   game for the moment of the write (`SIGSTOP`); not built, not measured.
 - Whether two entries can share one text buffer. Then writing over one text changes both.
+  The probe measures it (step 4b), and whether a table's texts lie in one block.
 - An independent review (2026-12-10) found nine defects in the first version; all are fixed
   and covered by `tests/test_install.c`, see the commit history.
 

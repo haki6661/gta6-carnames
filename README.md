@@ -82,7 +82,7 @@ The text dump is not part of this repository
 
 `payload/gta6-carnames-probe.elf` includes only `common.h` and `tables.h`, which cannot write. Sent to a
 running GTA 6 it checks the addresses, lists the loaded text tables, looks up every row of the
-table and compares the text, searches for further labels with the same text, and then watches
+table and compares the text, searches for further labels with the same text, looks whether entries share a text, and then watches
 for ten minutes whether anything moves. It writes `/data/gta6-carnames/probe.log` and
 `probe-names.tsv`. What to do in the game meanwhile is in the measurement plan.
 

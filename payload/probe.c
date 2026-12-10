@@ -12,6 +12,8 @@
  *   3. For every name in names.h: is the hash there, in which table, what kind of entry, where
  *      does its text live, and is the text the one we expect?
  *   4. Which other hashes carry one of our names? (the same brand sits under several labels)
+ *  4b. Do two entries ever share one text, and do the texts of a table lie in one block?
+ *      (Writing over a shared text changes both entries; a block is not freed text by text.)
  *   5. Do tables, entries and text pointers stay where they are while the game is played?
  *      Ten minutes of watching, while the player walks through HUD, phone, compendium, dealer.
  *   6. Are the free gaps a later code hook would use really zero, and do they stay zero?
@@ -65,7 +67,9 @@ static int step_fingerprints(pid_t pid)
         uint8_t ist[16] = {0}; char a[64], b[64];
         const int rc = rd(pid, FINGERPRINTS[i].addr, ist, sizeof(ist));
         const int ok = rc == 0 && memcmp(ist, FINGERPRINTS[i].bytes, sizeof(ist)) == 0;
-        if (!ok) ++bad;
+        /* Only the table lookup and the entry getters decide whether the layout holds. A hook
+         * on text_find (VI-Patch has one) or a changed native does not stop the probe. */
+        if (!ok && i >= 1 && i < FP_TEXT_SYSTEM) ++bad;
         hex(a, sizeof(a), ist, 16); hex(b, sizeof(b), FINGERPRINTS[i].bytes, 16);
         out("  %-36s %llx  %s", FINGERPRINTS[i].what, (unsigned long long)FINGERPRINTS[i].addr,
             ok ? "as expected" : "DIFFERENT");
@@ -88,7 +92,6 @@ static int step_fingerprints(pid_t pid)
             (unsigned long long)calls[i], c[0], (unsigned long long)target,
             c[0] == 0xE8 && target == TABLE_FIND ? "calls table_find" : "NOT the original call",
             (calls[i] + 1) % 4 == 0 ? "yes" : "no");
-        if (c[0] != 0xE8 || target != TABLE_FIND) ++bad;
     }
     return bad;
 }
@@ -231,6 +234,76 @@ static int gap_used(pid_t pid, const char *what, uint64_t addr, size_t len, uint
 
 /* Watches for WATCH_S seconds: do the tables, the entries and the text pointers of a few
  * names stay put while the player moves through the game's screens? */
+/* 4b. For every table that holds one of our names: the text pointer of EVERY entry in it.
+ * Then, for each of our names: does another entry point to the same text, or into it? And
+ * does the next text in memory start right behind it? */
+struct ptr_of { uint64_t text; uint32_t hash; };
+static int by_text(const void *a, const void *b)
+{
+    const uint64_t x = ((const struct ptr_of *)a)->text, y = ((const struct ptr_of *)b)->text;
+    return x < y ? -1 : x > y;
+}
+static void step_shared(pid_t pid)
+{
+    out("4b. Shared texts, and how the texts of a table lie in memory");
+    int same = 0, inside = 0, ours = 0, behind = 0, shown = 0, tables = 0;
+    for (int i = 0; i < g_tabs; ++i) {
+        const struct table *t = &g_tab[i];
+        int has = 0;
+        for (size_t n = 0; n < NAMES_COUNT && !has; ++n) has = copy_find(t, NAMES[n].hash) != 0;
+        if (!has) continue;
+        ++tables;
+        struct ptr_of *all = malloc((size_t)t->used * sizeof(*all));
+        if (!all) continue;
+        size_t count = 0; uint64_t e_lo = ~0ULL, e_hi = 0;
+        for (uint32_t g = 0; g < t->groups; ++g) {
+            const uint8_t *grp = t->copy + (size_t)g * GROUP_SIZE;
+            for (int sl = 0; sl < GROUP_SLOTS && count < t->used; ++sl) {
+                if (grp[sl] & 0x80) continue;
+                uint32_t h; uint64_t e; struct entry en;
+                memcpy(&h, grp + 0x10 + sl * 0x10, 4); memcpy(&e, grp + 0x18 + sl * 0x10, 8);
+                if (entry_read(pid, e, &en) != 0 || en.kind != 0 || !en.text) continue;
+                if (e < e_lo) e_lo = e;
+                if (e > e_hi) e_hi = e;
+                all[count++] = (struct ptr_of){en.text, h};
+            }
+        }
+        qsort(all, count, sizeof(*all), by_text);
+        const uint64_t t_lo = count ? all[0].text : 0, t_hi = count ? all[count - 1].text : 0;
+        out("  slot %u: %zu plain entries in %llx..%llx (%llu bytes for %zu x 16), texts in %llx..%llx (%s)",
+            t->index, count, (unsigned long long)e_lo, (unsigned long long)e_hi,
+            (unsigned long long)(e_hi - e_lo + 16), count,
+            (unsigned long long)t_lo, (unsigned long long)t_hi, where(t_lo));
+        for (size_t n = 0; n < NAMES_COUNT; ++n) {
+            const uint64_t e = copy_find(t, NAMES[n].hash);
+            struct entry en; char text[TEXT_MAX];
+            if (!e || entry_read(pid, e, &en) != 0 || en.kind != 0) continue;
+            const int len = rd_text(pid, en.text, text, sizeof(text));
+            if (len < 0) continue;
+            ++ours;
+            /* first entry at or after our text */
+            size_t lo = 0, hi = count;
+            while (lo < hi) { const size_t m = (lo + hi) / 2; if (all[m].text < en.text) lo = m + 1; else hi = m; }
+            size_t k = lo; int twin = 0, into = 0;
+            for (; k < count && all[k].text <= en.text + (uint64_t)len; ++k) {
+                if (all[k].hash == NAMES[n].hash) continue;
+                if (all[k].text == en.text) ++twin; else ++into;
+                if (++shown <= 30)
+                    out("    %08x \"%s\" at %llx: entry %08x points %s", NAMES[n].hash, text,
+                        (unsigned long long)en.text, all[k].hash, all[k].text == en.text ? "to the same text" : "into it");
+            }
+            if (twin) ++same;
+            if (into) ++inside;
+            if (k < count && all[k].text == en.text + (uint64_t)len + 1) ++behind;
+        }
+        free(all);
+    }
+    out("  %d of our texts in %d tables: %d are shared with another entry, %d have another entry pointing into them",
+        ours, tables, same, inside);
+    out("  %d of %d are followed directly by the next text of their table (a table's texts in one block: %s)",
+        behind, ours, ours && behind * 10 >= ours * 8 ? "yes, it seems" : behind ? "partly" : "no");
+}
+
 static void step_watch(pid_t pid)
 {
     out("5. Watching for %d s, every %d s. Now is the time to play: get into a car, open the "
@@ -320,6 +393,7 @@ int main(void)
     if (step_pool(pid) != 0) { notify("Probe: text table pool not understood - see probe.log"); return 1; }
     step_names(pid);
     step_reverse(pid);
+    step_shared(pid);
     step_watch(pid);
     return 0;
 }

@@ -35,12 +35,13 @@ the time of each on a piece of paper:
 
 | # | Question | Where in the log | If the answer is no |
 |---|---|---|---|
-| 1.1 | Is the running `eboot.bin` the build that was disassembled? | step 1: six fingerprints, two vtable slots, two call sites | stop. Every address is off; re-read them from the file the console really runs (the B6 `eboot.bin`) |
+| 1.1 | Is the running `eboot.bin` the build that was disassembled? | step 1: six fingerprints, two vtable slots, two call sites. Only the table lookup, the two entry getters and the vtable slots stop the probe; a hooked `text_find` (VI-Patch) is reported and tolerated | stop. Every address is off; re-read them from the file the console really runs (the B6 `eboot.bin`) |
 | 1.2 | Is the pool of text tables where the code says? How many tables are loaded? | step 2 | stop, look at the four pool words by hand |
 | 1.3 | Is every hash of the table there, and is the text behind it the expected one? | step 3 and the TSV | hashes that are absent or read differently are dropped from the table or corrected. This is the check of the Xbox-derived hash list against PS5 |
 | 1.4 | Are all entries of the plain kind `{vtable, char *}`? | step 3, "entries with variants / of unknown class" | entries with variants need their own handling (pointer in the variant array) |
 | 1.5 | Where do the texts live - heap or image? | TSV, column `region` | - |
 | 1.6 | Which further hashes carry one of our names? | step 4 | add them to `extra_hashes` |
+| 1.6b | Do two entries ever share one text, or point into another's? Do the texts of a table lie in one block? | step 4b | shared: the installer must not write over that text (both entries would change) - such rows go by pointer or are dropped. One block per table means the game does not free texts one by one, which makes a pointer into our own memory safe to leave behind |
 | 1.7 | Do tables, entries and text pointers stay put while playing? When do they move? | step 5, with your notes of the times | tells how often the installer has to repeat, and whether a screen reloads a table |
 | 1.8 | Are the free gaps (`0x8F6B3B1`, 847 bytes; `0xE7C56D0`, 2,352 bytes) zero, and do they stay zero? | step 6 | pick another gap before anything is written there |
 
