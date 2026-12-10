@@ -53,13 +53,13 @@ Needs Python 3 and, for the payload, the
 
 ```sh
 python3 tools/carnames.py selftest
-python3 tools/carnames.py gen --level high      # payload/names.h and build/names.bin
+python3 tools/carnames.py gen                     # payload/names.h and build/names.bin
 payload/build_wsl.sh                            # the same, then payload/gta6-carnames-probe.elf
 tests/run.sh                                    # the probe against a fake game, on the PC
 ```
 
-`--level high` takes only names that two independent sources agree on, `medium` adds the
-plausible ones, `low` everything. `--mismatch skip|keep|prefix` says what happens to a car
+`--level medium` is the default: names that two independent sources agree on, plus the
+plausible ones. `high` takes only the former, `low` everything. `--mismatch skip|keep|prefix` says what happens to a car
 whose real brand is not the one chosen for its make; see the design.
 
 To recompute the hashes after changing the data:

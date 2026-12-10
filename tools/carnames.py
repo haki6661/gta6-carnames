@@ -40,8 +40,26 @@ KIND_NAME, KIND_MAKE, KIND_PROG = 0, 1, 2
 UI_TABLES = {("core", "0898"), ("core", "0922"), ("core", "0924")}
 # A name that occurs more often than this is a word, not a name ("Trailer", "Bus").
 MAX_SAME_TEXT = 6
-# Free bss gap the installer could keep longer strings in (docs/design.md).
-POOL_BYTES = 0x930
+# Free bss gaps the installer could keep longer strings in (docs/design.md): the big one
+# first, then the pieces between other mods' blocks. Same list as BSS_GAPS in addresses.h.
+BSS_GAPS = [(0xE7C56D0, 2352), (0xE7C6C10, 176), (0xE7C6F88, 120), (0xE7C70F0, 144),
+            (0xE7C7210, 176), (0xE7C7450, 176), (0xE7C7BE8, 280), (0xE7C7D5C, 164),
+            (0xE7C7F30, 80), (0xE7C7F90, 112)]
+POOL_BYTES = BSS_GAPS[0][1]
+
+
+def pack(sizes):
+    """Longest text first into the first gap that still has room; (gaps used, bytes left over)."""
+    free = [n for _, n in BSS_GAPS]
+    for n in sorted(sizes, reverse=True):
+        for i, f in enumerate(free):
+            if n <= f:
+                free[i] -= n
+                break
+        else:
+            return None
+    used = max((i for i, (g, f) in enumerate(zip(BSS_GAPS, free)) if f < g[1]), default=-1) + 1
+    return used, sum(free)
 
 
 def joaat(text):
@@ -306,6 +324,10 @@ def cmd_gen(args):
     longer = {now for _, _, _, was, now in chosen if size(now) > size(was)}
     shared = {t for t in longer if any(p.endswith(t) for p in placed)}
     longer -= shared
+    # The same holds among the texts in own memory: "Riviera" is the end of "Buick Riviera".
+    inner = {t for t in longer if any(p != t and p.endswith(t) for p in longer)}
+    longer -= inner
+    shared |= inner
     pool_need = sum(size(t) + 1 for t in longer)
     kinds = collections.Counter(r[1] for r in chosen)
     print("names.h   %d rows (all levels, every vehicle)" % len(every))
@@ -315,10 +337,17 @@ def cmd_gen(args):
     in_place = sum(1 for r in chosen if size(r[4]) <= size(r[3]))
     tail = sum(1 for r in chosen if size(r[4]) > size(r[3]) and r[4] in shared)
     print("in place  %d rows fit over the old text" % in_place)
-    print("shared    %d rows point into the end of a text that was written in place" % tail)
-    print("own memory %d rows need it: %d distinct texts, %d bytes (the free bss gap has %d)%s"
-          % (len(chosen) - in_place - tail, len(longer), pool_need, POOL_BYTES,
-             "" if pool_need <= POOL_BYTES else "  <-- DOES NOT FIT"))
+    print("shared    %d rows point into the end of another text, in place or in own memory" % tail)
+    fit = pack([size(t) + 1 for t in longer])
+    total = sum(n for _, n in BSS_GAPS)
+    if pool_need <= POOL_BYTES:
+        where = "fits the big bss gap of %d" % POOL_BYTES
+    elif fit:
+        where = "fits the %d bss gaps of %d together, %d left" % (len(BSS_GAPS), total, fit[1])
+    else:
+        where = "DOES NOT FIT the bss gaps of %d" % total
+    print("own memory %d rows need it: %d distinct texts, %d bytes - %s"
+          % (len(chosen) - in_place - tail, len(longer), pool_need, where))
     for why, n in sorted(skipped.items()):
         print("skipped   %d x %s" % (n, why))
 
@@ -346,7 +375,7 @@ def main():
     h.add_argument("--dump", help="path to en-US.tsv of psviethoa/gta6-text-lang")
     h.set_defaults(fn=cmd_hashes)
     g = sub.add_parser("gen")
-    g.add_argument("--level", choices=list(LEVELS), default="high")
+    g.add_argument("--level", choices=list(LEVELS), default="medium")
     g.add_argument("--mismatch", choices=["keep", "prefix", "skip"], default="skip")
     g.set_defaults(fn=cmd_gen)
     sub.add_parser("selftest").set_defaults(fn=cmd_selftest)
