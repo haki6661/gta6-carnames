@@ -33,7 +33,7 @@ has models no list mentions.
 | `class` | class label of the source list; not Rockstar's classification |
 | `real_make` | real manufacturer. Empty if unknown |
 | `real_model` | real model as the source describes it, remarks included (`Camaro (6th gen)`, `1967 Mustang`). The generator strips brackets and leading years for the name on screen |
-| `display` | optional, not present by default: add this column to set the name on screen by hand |
+| `display` | the model part of the name on screen, set by hand where `real_model` is a description (`Precedent` for `Precedent golf cart`). Empty: `real_model` without brackets and years |
 | `confidence` | `high`: two or more independent sources agree on one real vehicle. `medium`: one source, or several candidates. `low`: no model identified, or only derived, or no source row at all |
 | `match` | how the source row was tied to the model: `exact` (same make and name), `name without year`, `second name or model key`, `no source row` |
 | `source_url` | the page the row was taken from |

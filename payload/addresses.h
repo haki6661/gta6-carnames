@@ -61,7 +61,7 @@
 #define GAP_BSS      (IMG_BASE + 0xE7C56D0ULL)
 #define GAP_BSS_LEN  0x930                       /* up to 0xE7C6000, 2352 bytes */
 /* Every free piece of the bss tail that no mod in VI-Patch's caves.map and not the blinker
- * claims, biggest first: RVA and length. 3,780 bytes; the medium name table needs 3,218. */
+ * claims, biggest first: RVA and length. 3,780 bytes; the medium name table needs about 3,300. */
 #define BSS_GAPS { {0xE7C56D0, 2352}, {0xE7C6C10, 176}, {0xE7C6F88, 120}, {0xE7C70F0, 144},                    {0xE7C7210, 176}, {0xE7C7450, 176}, {0xE7C7BE8, 280}, {0xE7C7D5C, 164},                    {0xE7C7F30, 80},  {0xE7C7F90, 112} }
 
 /* Do not touch a freshly started GTA 6: in gta6-phone it died three times about 37 s after

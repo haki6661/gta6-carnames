@@ -108,6 +108,15 @@ def prog_text(make, name):
     return "%s %s %s" % (m.group(1), make, m.group(2)) if m else "%s %s" % (make, name)
 
 
+def model_year(game_name, real_model):
+    """"'65" for a game name that starts with a year, else ''. The real car's own year wins
+    when the list names exactly one ('1970 Challenger' under the '69 Gauntlet)."""
+    if not re.match(r"^'\d\d ", game_name):
+        return ""
+    m = re.match(r"^(19|20)(\d\d) ", real_model)
+    return "'" + (m.group(2) if m else game_name[1:3])
+
+
 def clean_model(real_model):
     """'Camaro (6th gen)' -> 'Camaro', '1967 Mustang' -> 'Mustang': brackets and model years
     are remarks for the reader of the list, not part of the name on screen."""
@@ -219,6 +228,13 @@ def build_rows(mismatch):
             continue
         level = LEVELS[v["confidence"]]
         brand = real_of.get(v["game_make"], {}).get("real_make", "")
+        # A make without a brand keeps its game text, so the name has to carry the brand:
+        # "Learjet 45", not "Buckingham 45". A name set by hand is taken as it is.
+        if not brand and not v.get("display"):
+            model = "%s %s" % (v["real_make"], model)
+        # The game writes the model year in front ("'65 Buccaneer"); the real name keeps
+        # that habit, with the real car's year where the list gives exactly one.
+        year = model_year(v["game_name"], v["real_model"])
         differs = bool(brand) and brand != v["real_make"]
         if differs and mismatch == "skip":
             skipped["vehicle of another brand than its make"] += 1
@@ -226,6 +242,8 @@ def build_rows(mismatch):
         # The make is one text for all its cars. A car of another brand would read
         # "Cadillac Riviera"; "prefix" makes that "Cadillac Buick Riviera" at least honest.
         name = "%s %s" % (v["real_make"], model) if differs and mismatch == "prefix" else model
+        if year:
+            name = "%s %s" % (year, name)
         game = v["game_name"]
         if game in real_of:
             # Called like a make: joaat(model) IS the make's label. The make row decides it.
@@ -238,8 +256,14 @@ def build_rows(mismatch):
             rows.append((int(v["spec_hash"], 16), KIND_NAME, level, v.get("spec_text") or game, name, False))
         if v["prog_hash"]:
             was = v.get("prog_text") or prog_text(v["game_make"], game)
-            rows.append((int(v["prog_hash"], 16), KIND_PROG, level, was,
-                         "%s %s" % (v["real_make"], model), False))
+            # Make first, then the year: "Buick '65 Riviera". The game has the year in front
+            # ("'65 Albany Buccaneer"), but this way the name "'65 Riviera" is the end of
+            # this text and the two share one string.
+            if not brand and not v.get("display"):
+                full = "%s %s" % (year, model) if year else model      # brand is in the name
+            else:
+                full = "%s %s" % (v["real_make"], "%s %s" % (year, model) if year else model)
+            rows.append((int(v["prog_hash"], 16), KIND_PROG, level, was, full, False))
 
     # One hash, one answer. Two rows for the same hash with different texts are an error in
     # the data; the same text twice is just a duplicate.
