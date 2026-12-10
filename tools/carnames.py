@@ -50,7 +50,7 @@ MAX_SAME_TEXT = 6
 # first, then the pieces between other mods' blocks. Same list as BSS_GAPS in addresses.h.
 BSS_GAPS = [(0xE7C56D0, 2352), (0xE7C6C10, 176), (0xE7C6F88, 120), (0xE7C70F0, 144),
             (0xE7C7210, 176), (0xE7C7450, 176), (0xE7C7BE8, 280), (0xE7C7D5C, 164),
-            (0xE7C7F30, 80), (0xE7C7F90, 112), (0xE7C5540, 192), (0xE7C71C0, 64)]
+            (0xE7C7F30, 80), (0xE7C7F90, 112), (0xE7C71C0, 64), (0xE7C7ED8, 40), (0xE7C6F60, 32)]
 POOL_BYTES = BSS_GAPS[0][1]
 
 

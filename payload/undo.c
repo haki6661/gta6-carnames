@@ -126,7 +126,10 @@ int main(void)
         const struct j_rec *r = &rec[i];
         static const char zero[TEXT_MAX];
         if (r->magic != J_MAGIC || r->type != J_POOL || r->len == 0 || r->len > TEXT_MAX) continue;
-        if (!in_bss_gaps(r->addr, r->len)) { ++failed; continue; }
+        /* Anywhere in the bss tail, not only in today's list of gaps: a journal may have been
+         * written by a build with another list. What is cleared is only what still holds
+         * exactly the text the record says we put there. */
+        if (r->addr < IMG_BASE + 0xE7C54E8ULL || r->addr + r->len > IMG_BASE + 0xE7C8000ULL) { ++failed; continue; }
         if (rd(pid, r->addr, cur, r->len) != 0 || memcmp(cur, r->now, r->len) != 0) continue;
         if (wr(pid, r->addr, zero, r->len) != 0) { ++failed; continue; }
         ++pools;

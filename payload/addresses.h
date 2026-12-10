@@ -61,11 +61,13 @@
 #define GAP_BSS      (IMG_BASE + 0xE7C56D0ULL)
 #define GAP_BSS_LEN  0x930                       /* up to 0xE7C6000, 2352 bytes */
 /* Every free piece of the bss tail that no mod in VI-Patch's caves.map and not the blinker
- * claims, biggest first: RVA and length. 4,036 bytes in twelve pieces. The piece at 0xE7C5540 starts right behind the blinker's
- * state block (0xE7C5520-0xE7C5540). */
+ * claims, biggest first: RVA and length. 3,916 bytes in thirteen pieces.
+ * NOT among them: 0xE7C5518-0xE7C5600. No map lists it, but gta6-blinker keeps its state at
+ * 0xE7C5520 and, when measuring, a table at 0xE7C5540 - it treats the whole gap as its own. */
 #define BSS_GAPS { {0xE7C56D0, 2352}, {0xE7C6C10, 176}, {0xE7C6F88, 120}, {0xE7C70F0, 144}, \
                    {0xE7C7210, 176}, {0xE7C7450, 176}, {0xE7C7BE8, 280}, {0xE7C7D5C, 164}, \
-                   {0xE7C7F30, 80},  {0xE7C7F90, 112}, {0xE7C5540, 192}, {0xE7C71C0, 64} }
+                   {0xE7C7F30, 80},  {0xE7C7F90, 112}, {0xE7C71C0, 64}, {0xE7C7ED8, 40}, \
+                   {0xE7C6F60, 32} }
 
 /* Do not touch a freshly started GTA 6: in gta6-phone it died three times about 37 s after
  * start when memory was read too early. */

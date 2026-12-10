@@ -102,3 +102,20 @@ the rest had no single answer.
 
 Own memory is now 3,989 of 4,036 bytes. That is every free byte of the bss tail; the next
 addition needs memory of another kind.
+
+## 2026-12-10 - before the test with gta6-blinker: a collision found by reading, and a slip
+
+- The bss piece `0xE7C5540`-`0xE7C5600`, added an hour earlier, belongs to gta6-blinker: no
+  shared map lists it, but the blinker's source reserves `0xE7C5518`-`0xE7C5600` and, when
+  measuring, writes a table at `0xE7C5540`. Taken out again. The table was made to fit
+  without it (eight model names shortened, two small pieces added): 3,683 of 3,916 bytes.
+- The undo that followed was built with the new list of gaps and refused to clear the 20
+  texts in the piece that had just left the list ("20 failed"). They stayed in the blinker's
+  area for three minutes. The undo now clears any text of ours in the bss tail that still
+  holds exactly what the journal says; the next run cleared them (228 texts, 0 failed).
+- While the installer was resident it wrote 26 more names in later passes: tables that were
+  not loaded at first had appeared. The loop does what it is there for.
+- New build installed: 958 names, 0 left alone, 0 failed.
+- gta6-blinker loaded beside it: it refused on its own check - "game time counter does not
+  run (0 instead of ~300 in 300 ms)", nothing hooked. That is the blinker's test for a paused
+  game; it says nothing about the two mods together yet.
