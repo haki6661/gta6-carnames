@@ -47,9 +47,8 @@ hash the generator stops; a label known by name beats the same hash found by tex
 
 | Build | Rows | `names.bin` | Fit over the old text | Need memory of their own |
 |---|---|---|---|---|
-| `--level high` | 448 | 10.6 KB | 191 | 257 rows (70 of them shared), 100 texts, 1,807 bytes |
-| `--level medium` (default) | 840 | 20.0 KB | 400 | 440 rows (160 shared), 178 texts, **3,103 bytes** |
-| `--level medium --mismatch keep` | 901 | 21.6 KB | 427 | 474 rows (181 shared), 189 texts, 3,340 bytes |
+| `--level medium`, English list as it is (`--console none`) | 840 | 20.0 KB | 400 | 440 rows, 178 texts, 3,103 bytes |
+| `--level medium`, fitted to the German console (2026-12-10) | 984 | 24.6 KB | 484 | 500 rows (163 shared), 219 texts, **3,989 bytes** |
 
 "Shared" rows point into the end of another text in own memory: `'65 Riviera` into
 `Buick '65 Riviera`. They do not point into a text that was written over an old one: that
@@ -105,7 +104,7 @@ Known gaps, for the console to decide ([measurement-plan.md](measurement-plan.md
   ([console-results.md](console-results.md)). Not yet tried by writing.
 - Writing happens without the game's text lock (`0xE76B330`). A reader can see a half-written
   text for one frame; whether anything worse can happen is not known.
-- Entries with variants are left alone.
+- Entries with variants: handled since 2026-12-10 (one row per form, the article stays).
 - A pointer is eight bytes written through the kernel, not guaranteed in one piece: a reader
   could catch it half-written. The only cure without code in the game would be to stop the
   game for the moment of the write (`SIGSTOP`); not built, not measured.
@@ -120,7 +119,7 @@ Known gaps, for the console to decide ([measurement-plan.md](measurement-plan.md
 |---|---|---|---|
 | over the old text | - | every text that is not longer | none known. That the text pages are writable is taken from VI-Patch, which writes there |
 | bss gap `0xE7C56D0`-`0xE7C6000` | 2,352 bytes | the `high` build alone (1,807 bytes) | nobody claims it in VI-Patch's `src/caves.map` today; zero-initialised, so read it before use |
-| the remaining bss gaps | 1,428 bytes in nine pieces | together with the big one 3,780 bytes: the `medium` build (3,103 bytes, 677 left) and `medium --mismatch keep` (3,340) | pieces of 80 to 280 bytes between other mods' blocks (`BSS_GAPS` in `addresses.h`); no text is longer than a piece, the generator packs them to check. A new VI-Patch mod may claim one |
+| the remaining bss gaps | 1,684 bytes in eleven pieces | together with the big one 4,036 bytes - the German build needs 3,989 of them. Earlier figure, for nine pieces, 3,780 bytes: the `medium` build (3,103 bytes, 677 left) and `medium --mismatch keep` (3,340) | pieces of 80 to 280 bytes between other mods' blocks (`BSS_GAPS` in `addresses.h`); no text is longer than a piece, the generator packs them to check. A new VI-Patch mod may claim one |
 | a block mapped into the game | as needed | the `medium` build and anything bigger | needs code run inside the game once to call `mmap`. VI-Patch does that with a 127-byte one-shot loader and keeps `0xE800000`-`0xE840000`; a block of our own would have to sit elsewhere |
 
 So: **the build is `medium`** (decided 2026-12-10: the plausible names go in too) **and

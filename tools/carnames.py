@@ -50,7 +50,7 @@ MAX_SAME_TEXT = 6
 # first, then the pieces between other mods' blocks. Same list as BSS_GAPS in addresses.h.
 BSS_GAPS = [(0xE7C56D0, 2352), (0xE7C6C10, 176), (0xE7C6F88, 120), (0xE7C70F0, 144),
             (0xE7C7210, 176), (0xE7C7450, 176), (0xE7C7BE8, 280), (0xE7C7D5C, 164),
-            (0xE7C7F30, 80), (0xE7C7F90, 112)]
+            (0xE7C7F30, 80), (0xE7C7F90, 112), (0xE7C5540, 192), (0xE7C71C0, 64)]
 POOL_BYTES = BSS_GAPS[0][1]
 
 
@@ -311,6 +311,63 @@ def build_rows(mismatch, cut=2, common="keep"):
     return [r[:5] for r in sorted(seen.values())], skipped, clashes
 
 
+def side_file(path, what):
+    """console-variants.tsv / console-extra.tsv next to console-names.tsv, if they are there.
+    variants: {hash: {index: text}} - the forms of an entry with variants ("dem Tempesta").
+    extra:    {hash: text} - further labels the probe found carrying one of our texts."""
+    side = os.path.join(os.path.dirname(path), "console-%s.tsv" % what)
+    got = {}
+    if os.path.exists(side):
+        with open(side, encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+                if what == "variants":
+                    got.setdefault(int(r["hash"], 16), {})[int(r["index"])] = r["text"]
+                else:
+                    got[int(r["hash"], 16)] = r["text"]
+    return got
+
+
+def with_variants(rows, path, words):
+    """Adds the console's further labels, and splits a row whose entry has variants into one
+    row per form: the article stays, the name changes ("dem Tempesta" -> "dem Huracan").
+    Returns the rows and {(hash, old text): index of the variant}."""
+    stats = collections.Counter()
+    by_was = collections.defaultdict(set)
+    for h, kind, level, was, now in rows:
+        by_was[was].add((kind, level, now))
+    known = {r[0] for r in rows}
+    for h, text in sorted(side_file(path, "extra").items()):
+        answers = by_was.get(text, set())
+        if h in known or len({a[2] for a in answers}) != 1:
+            continue
+        if text in words:
+            stats["further label left alone: its text is an ordinary word"] += 1
+            continue
+        kind, level, now = sorted(answers)[0]
+        rows.append((h, kind, level, text, now))
+        stats["further label of the console added"] += 1
+    variants = side_file(path, "variants")
+    out, index = [], {}
+    for h, kind, level, was, now in sorted(rows):
+        forms = variants.get(h)
+        if not forms:
+            out.append((h, kind, level, was, now))
+            continue
+        # Is this entry really the vehicle? Its bare form must be a text another label of
+        # ours has too - "Swift" was found by text and is an adjective with four endings here.
+        if forms.get(0) != was or (kind, level, now) not in by_was.get(was, ()) or len(by_was[was]) != 1:
+            stats["entry with variants that is not this name, left alone"] += 1
+            continue
+        for i, text in sorted(forms.items()):
+            if not text.endswith(was):
+                stats["variant that does not end in the name, left alone"] += 1
+                continue
+            out.append((h, kind, level, text, text[:len(text) - len(was)] + now))
+            index[(h, text)] = i
+            stats["variant of an entry"] += 1
+    return out, index, stats
+
+
 def as_console(rows, path):
     """Fits the rows to what a console really has (probe-names.tsv of payload/probe.c).
     The hash lists come from an English text dump; a game set to another language has other
@@ -323,6 +380,10 @@ def as_console(rows, path):
         for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
             if r["class"] == "plain" and r["text"]:
                 have.setdefault(int(r["hash"], 16), r["text"])
+    # An entry with variants: its first variant is the bare name, and stands for the entry here.
+    for h, forms in side_file(path, "variants").items():
+        if 0 in forms:
+            have.setdefault(h, forms[0])
     out, stats = [], collections.Counter()
     for h, kind, level, was, now in rows:
         text = have.get(h)
@@ -379,11 +440,18 @@ def cmd_gen(args):
     if clashes:
         sys.exit("fix the data first: %d hashes have two different answers" % len(clashes))
 
+    variant_of = {}
     console = args.console or (CONSOLE if os.path.exists(CONSOLE) else None)
     if console and args.console != "none":
         every, _ = as_console(every, console)
         rows, cs = as_console(rows, console)
         print("console   texts taken from %s" % os.path.relpath(console, ROOT))
+        words = set()
+        if args.common_words == "skip" and os.path.exists(COMMON):
+            with open(COMMON, encoding="utf-8") as f:
+                words = {l.strip() for l in f if l.strip() and not l.startswith("#")}
+        rows, variant_of, vs = with_variants(rows, console, words)
+        cs.update(vs)
         for why, n in sorted(cs.items()):
             print("          %d x %s" % (n, why))
     os.makedirs(os.path.dirname(NAMES_BIN), exist_ok=True)
@@ -490,10 +558,12 @@ def cmd_gen(args):
                 "    const char *was;    /* the text the game must have, else the row is left alone */\n"
                 "    const char *now;    /* the text to put there */\n"
                 "    uint64_t own;       /* 0: written over the old text; else: where the new text lives */\n"
+                "    int8_t   variant;   /* -1: a plain entry; else: this variant of an entry with variants */\n"
                 "};\n"
                 "static const struct install_row INSTALL[] = {\n" % len(at or {}))
         for h, kind, _, was, now in chosen:
-            f.write("    {0x%08xu, %d, %s, %s, 0x%xULL},\n" % (h, kind, c_string(was), c_string(now), own(now, was)))
+            f.write("    {0x%08xu, %d, %s, %s, 0x%xULL, %d},\n"
+                    % (h, kind, c_string(was), c_string(now), own(now, was), variant_of.get((h, was), -1)))
         f.write("};\n#define INSTALL_COUNT (sizeof(INSTALL) / sizeof(INSTALL[0]))\n#endif\n")
     for why, n in sorted(skipped.items()):
         print("skipped   %d x %s" % (n, why))

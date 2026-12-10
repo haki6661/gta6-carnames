@@ -13,8 +13,8 @@
  *
  * What it refuses to do:
  *   - anything, when the fingerprints of the table lookup or the pool do not match;
- *   - a row whose entry is not of the plain class, or whose text is not exactly the expected
- *     old text (another language, another build, another mod);
+ *   - a row whose entry is not of the class the row was made for (plain, or with variants),
+ *     or whose text is not exactly the expected old text (another language, build or mod);
  *   - any pointer change, when a place in the free memory holds something else than zeros or
  *     our own text.
  *
@@ -181,33 +181,55 @@ static int crd(pid_t pid, uint64_t addr, void *dst, size_t len)
     }
     return 0;
 }
-/* A plain entry and its text, from the pieces. 0 when it is one and the text was read. */
-static int c_plain(pid_t pid, uint64_t e, uint64_t *text, char *cur, size_t cap)
+typedef int (*reader)(pid_t, uint64_t, void *, size_t);
+static int rd_direct(pid_t pid, uint64_t addr, void *dst, size_t len) { return rd(pid, addr, dst, len); }
+
+/* Where the text pointer of a row lives in an entry, and what it holds. A row for a plain
+ * entry (variant -1) wants the plain class; a row for a variant wants the class with
+ * variants and that many of them. -1 when the entry is not of that kind. */
+static int locate(reader R, pid_t pid, uint64_t e, int variant, uint64_t *slot, uint64_t *text)
 {
-    uint64_t raw[2];
-    if (crd(pid, e, raw, sizeof(raw)) != 0 || raw[0] != VT_PLAIN) return -1;
-    *text = raw[1];
+    uint8_t raw[0x18]; uint64_t vt;
+    if (R(pid, e, raw, sizeof(raw)) != 0) return -1;
+    memcpy(&vt, raw, 8);
+    if (variant < 0) {
+        if (vt != VT_PLAIN) return -1;
+        *slot = e + PLAIN_TEXT;
+        memcpy(text, raw + PLAIN_TEXT, 8);
+        return 0;
+    }
+    uint32_t count; uint64_t arr;
+    if (vt != VT_VARIANT) return -1;
+    memcpy(&count, raw + VAR_COUNT, 4); memcpy(&arr, raw + VAR_ARRAY, 8);
+    if ((uint32_t)variant >= count || count > 64 || arr < 0x10000) return -1;
+    *slot = arr + (uint64_t)variant * VAR_SIZE;
+    return R(pid, *slot, text, 8) == 0 ? 0 : -1;
+}
+/* A text through a reader, in small steps. 0 when it ends within the buffer. */
+static int text_via(reader R, pid_t pid, uint64_t addr, char *cur, size_t cap)
+{
     memset(cur, 0, cap);
-    if (raw[1] < 0x10000) return 1;
+    if (addr < 0x10000) return -1;
     for (size_t have = 0; have < cap - 1; ) {
         size_t n = 32; if (n > cap - 1 - have) n = cap - 1 - have;
-        if (crd(pid, raw[1] + have, cur + have, n) != 0) return 1;
+        if (R(pid, addr + have, cur + have, n) != 0) return -1;
         if (memchr(cur + have, 0, n)) return 0;
         have += n;
     }
-    return 1;                           /* no end within the buffer */
+    return -1;
 }
 
 /* ---------- one table ---------- */
 
 struct hit { const struct install_row *row; uint64_t entry, text, slot; };
 
-/* Is the entry still what it was when we decided to write it? */
+/* Is the entry still what it was when we decided to write it? Read directly, not from pieces. */
 static int still(pid_t pid, const struct hit *h)
 {
-    struct entry en; char cur[TEXT_MAX];
-    return entry_read(pid, h->entry, &en) == 0 && en.kind == 0 && en.text == h->text &&
-           rd_exact(pid, en.text, cur, sizeof(cur)) >= 0 && strcmp(cur, h->row->was) == 0;
+    uint64_t slot, text; char cur[TEXT_MAX];
+    return locate(rd_direct, pid, h->entry, h->row->variant, &slot, &text) == 0 &&
+           slot == h->slot && text == h->text &&
+           rd_exact(pid, text, cur, sizeof(cur)) >= 0 && strcmp(cur, h->row->was) == 0;
 }
 
 /* Returns the number of our labels in the table. */
@@ -216,20 +238,21 @@ static int do_table(pid_t pid, const struct table *tab, struct tally *t)
     static struct hit todo[INSTALL_COUNT];
     size_t todos = 0; int ours = 0;
     char cur[TEXT_MAX];
+    uint64_t last_e = 0;
     blk_reset();
 
     /* 1. look, and journal what is to be written */
     for (size_t n = 0; n < INSTALL_COUNT; ++n) {
         const struct install_row *row = &INSTALL[n];
-        const uint64_t e = copy_find(tab, row->hash);
+        /* rows are sorted by hash: the variants of one entry follow each other */
+        const uint64_t e = n && INSTALL[n - 1].hash == row->hash ? last_e : copy_find(tab, row->hash);
         struct entry en; memset(&en, 0, sizeof(en));
+        last_e = e;
         if (!e) continue;
         ++ours; ++t->seen;
-        const int pr = c_plain(pid, e, &en.text, cur, sizeof(cur));
-        if (pr < 0) { ++t->not_plain; continue; }
-        en.text_slot = e + PLAIN_TEXT;
+        if (locate(crd, pid, e, row->variant, &en.text_slot, &en.text) != 0) { ++t->not_plain; continue; }
         if (row->own && en.text == row->own) { ++t->already; continue; }
-        if (pr > 0) { ++t->other; continue; }
+        if (text_via(crd, pid, en.text, cur, sizeof(cur)) != 0) { ++t->other; continue; }
         if (strcmp(cur, row->now) == 0) { ++t->already; continue; }
         if (strcmp(cur, row->was) != 0) { ++t->other; continue; }
         if (row->own && !g_pool_ok) { ++t->no_room; continue; }
@@ -241,6 +264,7 @@ static int do_table(pid_t pid, const struct table *tab, struct tally *t)
         if (!g_known[k].journalled) {
             struct j_rec r; memset(&r, 0, sizeof(r));
             r.magic = J_MAGIC; r.hash = row->hash; r.addr = where;
+            r.pad[0] = (uint8_t)(row->variant + 1);         /* 0 plain, else variant + 1 */
             strcpy(r.was, cur); strncpy(r.now, row->now, TEXT_MAX - 1);
             if (row->own) { r.type = J_PTR; r.len = 8; r.old_ptr = en.text; r.new_ptr = row->own; }
             else          { r.type = J_TEXT; r.len = (uint32_t)strlen(row->now) + 1; }
@@ -313,7 +337,7 @@ static int pass(pid_t pid, struct tally *t, int full)
 static void say(int n, const struct tally *t)
 {
     out("pass %d: %d tables (%d read), %d of our labels seen; written %d over the old text, %d by pointer; "
-        "%d already ours, %d with another text, %d not plain, %d without room, %d failed, %d given up",
+        "%d already ours, %d with another text, %d not of the expected class, %d without room, %d failed, %d given up",
         n, t->tables, t->read, t->seen, t->done_text, t->done_ptr, t->already, t->other, t->not_plain,
         t->no_room, t->failed, t->gave_up);
 }

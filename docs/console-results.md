@@ -72,3 +72,33 @@ pointers were turned (mission, cutscene, loading a save), and the undo of the po
 Seen in the game (Henk): the full build looks good. The installer has stayed resident and had
 nothing more to write. Whether a mission, a cutscene or loading a save was part of that look
 is not recorded.
+
+## 2026-12-10 - variants, further labels, and the undo of the pointer build
+
+Same run of the game, the full build still resident.
+
+**The entries with variants** (quick probe, read only): they are German case forms with the
+article. An entry has up to four 0x20-byte records, each a text pointer and a form tag
+(`01`, `04`, `05`, `0c` at +0xA):
+
+```
+Tempesta        dem Tempesta        den Tempesta        zum Tempesta
+Nightblade      der Nightblade      die Nightblade      zur Nightblade
+```
+
+29 of the 31 are such names. The other two are not vehicles at all: `Swift` was a label found
+by text that turns out to be an adjective with four endings here, and one has a single form.
+The generator now makes one row per form and keeps the article (`dem Huracán`); the installer
+and the undo handle the class with variants.
+
+**The 63 further labels** the first probe run found: 55 added, 1 left out as an ordinary word,
+the rest had no single answer.
+
+| Step | Result |
+|---|---|
+| Undo of the full build | installer stopped at once; **382 texts and 407 pointers restored, all 183 texts of our own cleared**, 0 no longer ours, 0 failed |
+| New full build - free memory | 219 texts written; the two newly used bss pieces (`0xE7C5540`, `0xE7C71C0`) were zero as well |
+| New full build - first pass | 47 seconds, 58 loaded tables. **958 names written: 471 over the old text, 487 by pointer. 0 left alone, 0 failed** |
+
+Own memory is now 3,989 of 4,036 bytes. That is every free byte of the bss tail; the next
+addition needs memory of another kind.

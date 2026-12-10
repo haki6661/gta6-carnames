@@ -160,7 +160,7 @@ struct entry {
     uint64_t text_slot;  /* the address that holds that pointer - what a mod would rewrite */
 };
 
-static int entry_read(pid_t pid, uint64_t e, struct entry *o)
+__attribute__((unused)) static int entry_read(pid_t pid, uint64_t e, struct entry *o)
 {
     uint8_t raw[0x18];
     memset(o, 0, sizeof(*o));

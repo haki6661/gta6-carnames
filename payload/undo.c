@@ -26,14 +26,28 @@
 #define STOP_WAIT_S 90
 #endif
 
-/* The entry that carries the hash now and matches the record, in any loaded table. */
-static int find_live(pid_t pid, const struct j_rec *r, struct entry *en)
+/* The entry that carries the hash now and matches the record, in any loaded table: its text
+ * pointer - of the plain entry or of the recorded variant - must be the one the record says. */
+static int find_live(pid_t pid, const struct j_rec *r)
 {
+    const int variant = (int)r->pad[0] - 1;
     for (int i = 0; i < g_tabs; ++i) {
         const uint64_t e = copy_find(&g_tab[i], r->hash);
-        if (!e || entry_read(pid, e, en) != 0 || en->kind != 0) continue;
-        if (r->type == J_TEXT && en->text == r->addr) return 1;
-        if (r->type == J_PTR && en->text_slot == r->addr && en->text == r->new_ptr) return 1;
+        uint8_t raw[0x18]; uint64_t vt, slot, text = 0;
+        if (!e || rd(pid, e, raw, sizeof(raw)) != 0) continue;
+        memcpy(&vt, raw, 8);
+        if (variant < 0) {
+            if (vt != VT_PLAIN) continue;
+            slot = e + PLAIN_TEXT; memcpy(&text, raw + PLAIN_TEXT, 8);
+        } else {
+            uint32_t count; uint64_t arr;
+            if (vt != VT_VARIANT) continue;
+            memcpy(&count, raw + VAR_COUNT, 4); memcpy(&arr, raw + VAR_ARRAY, 8);
+            if ((uint32_t)variant >= count || arr < 0x10000) continue;
+            slot = arr + (uint64_t)variant * VAR_SIZE; text = rd64(pid, slot);
+        }
+        if (r->type == J_TEXT && text == r->addr) return 1;
+        if (r->type == J_PTR && slot == r->addr && text == r->new_ptr) return 1;
     }
     return 0;
 }
@@ -93,10 +107,9 @@ int main(void)
     char cur[TEXT_MAX];
     for (long i = n - 1; i >= 0; --i) {                 /* pointers and texts, newest first */
         const struct j_rec *r = &rec[i];
-        struct entry en;
         if (r->magic != J_MAGIC) { ++failed; continue; }
         if (r->type != J_PTR && r->type != J_TEXT) continue;
-        if (!find_live(pid, r, &en)) { ++gone; continue; }      /* dropped, reloaded or never written */
+        if (!find_live(pid, r)) { ++gone; continue; }      /* dropped, reloaded or never written */
         if (r->type == J_PTR) {
             /* the old text must still be where the old pointer says, or there is nothing to go back to */
             if (rd_exact(pid, r->old_ptr, cur, sizeof(cur)) < 0 || strcmp(cur, r->was) != 0) { ++gone; ++ptr_left; continue; }

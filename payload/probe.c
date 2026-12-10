@@ -187,6 +187,41 @@ static void step_names(pid_t pid)
 
 /* Reads every text of the tables that hold at least one of our names and reports hashes that
  * carry one of our names but are not in names.h. */
+/* 3b. The entries with variants, in full: how many variants, what each 0x20-byte record
+ * holds, and its text. A language with grammatical forms keeps several texts per label. */
+static void step_variants(pid_t pid)
+{
+    out("3b. Entries with variants");
+    int shown = 0;
+    FILE *tsv = fopen(OUT_DIR "/probe-variants.tsv", "w");      /* console-variants.tsv for the generator */
+    if (tsv) fprintf(tsv, "hash\tindex\ttag\ttext\n");
+    for (size_t n = 0; n < NAMES_COUNT; ++n) {
+        for (int i = 0; i < g_tabs; ++i) {
+            const uint64_t e = copy_find(&g_tab[i], NAMES[n].hash);
+            uint8_t raw[0x18]; uint64_t vt, arr; uint32_t count, pre;
+            if (!e || rd(pid, e, raw, sizeof(raw)) != 0) continue;
+            memcpy(&vt, raw, 8);
+            if (vt != VT_VARIANT) continue;
+            memcpy(&pre, raw + 8, 4); memcpy(&count, raw + VAR_COUNT, 4); memcpy(&arr, raw + VAR_ARRAY, 8);
+            out("  %08x \"%s\" slot %u entry %llx: +8 %08x, %u variants at %llx (%s)", NAMES[n].hash, NAMES[n].was,
+                g_tab[i].index, (unsigned long long)e, pre, count, (unsigned long long)arr, where(arr));
+            for (uint32_t v = 0; v < count && v < 8; ++v) {
+                uint8_t rec[VAR_SIZE]; char h[3 * VAR_SIZE + 1], text[TEXT_MAX]; uint64_t tp;
+                if (rd(pid, arr + (uint64_t)v * VAR_SIZE, rec, sizeof(rec)) != 0) { out("      %u: not readable", v); continue; }
+                memcpy(&tp, rec, 8);
+                hex(h, sizeof(h), rec + 8, VAR_SIZE - 8);
+                const int len = rd_text(pid, tp, text, sizeof(text));
+                if (tsv && len >= 0)
+                    fprintf(tsv, "%08x\t%u\t%02x%02x%02x%02x\t%s\n", NAMES[n].hash, v, rec[8], rec[9], rec[10], rec[11], text);
+                out("      %u: text %llx \"%s\"  rest %s", v, (unsigned long long)tp, len >= 0 ? text : "(not readable)", h);
+            }
+            ++shown;
+        }
+    }
+    if (tsv) fclose(tsv);
+    out("  %d entries with variants", shown);
+}
+
 static void step_reverse(pid_t pid)
 {
     out("4. Other hashes with the same text");
@@ -393,8 +428,11 @@ int main(void)
     }
     if (step_pool(pid) != 0) { notify("Probe: text table pool not understood - see probe.log"); return 1; }
     step_names(pid);
+    step_variants(pid);
+#ifndef QUICK                       /* -DQUICK: the first minute only */
     step_reverse(pid);
     step_shared(pid);
     step_watch(pid);
+#endif
     return 0;
 }

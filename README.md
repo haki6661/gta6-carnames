@@ -7,7 +7,7 @@ Real make and model names instead of the invented ones, for **GTA 6** on a jailb
 |---|---|
 | Game version | **01.002.001** (`PPSA38500`) - all addresses are fixed, other versions do not work |
 | Console | PS5 with jailbreak and `elfldr` (port 9021) |
-| Status | 10.12.2026 - **the read-only probe has run on a console ([results](docs/console-results.md)); nothing has been written to a game yet.** There is a name list, a generator for the replacement table, a payload that only reads, and an installer with undo that has only been tested on the PC against a fake game |
+| Status | 10.12.2026 - **it works on a console: 958 names written into a running German game, and taken back again ([results](docs/console-results.md)).** Tried in free roam only There is a name list, a generator for the replacement table, a payload that only reads, and an installer with undo that has only been tested on the PC against a fake game |
 
 ## Where it stands
 
@@ -25,9 +25,8 @@ the entries and rewrites their text, checks before every write that the entry ho
 it expects, and keeps a journal so it can undo. Other projects change text on this console the
 same way. An XML patch is possible only as a much smaller thing (about twenty makes).
 
-**Written, not yet run on a console** (the probe has, see [docs/console-results.md](docs/console-results.md))**:** the installer, an in-place-only variant of it for the
-first try, and the undo ([docs/design.md](docs/design.md#the-installer)). Nothing in this
-repository has touched a running game so far.
+**Run on a console** ([docs/console-results.md](docs/console-results.md))**:** the installer, an in-place-only variant of it for the
+first try, and the undo ([docs/design.md](docs/design.md#the-installer)). Missions, cutscenes and loading a save have not been tried.
 
 **Open, and only a console can tell** ([docs/measurement-plan.md](docs/measurement-plan.md)):
 whether the running game matches what was read, which screen uses which label, whether the

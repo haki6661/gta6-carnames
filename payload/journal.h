@@ -38,7 +38,7 @@ enum { J_TEXT = 1,              /* new text written over the old one at addr */
 struct j_head { uint32_t magic; int32_t pid; int64_t game_start; };
 struct j_rec {
     uint32_t magic;
-    uint8_t  type, pad[3];
+    uint8_t  type, pad[3];      /* pad[0]: 0 for a plain entry, else the variant's index + 1 */
     uint32_t hash;
     uint32_t len;               /* bytes written, with the final NUL for texts */
     uint64_t addr;
