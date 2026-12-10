@@ -1,0 +1,35 @@
+# What the console said
+
+Results of runs on the real thing: PS5, firmware 9.60, GTA 6 `PPSA38500` 01.002.001 (B6
+backport), game language German. Raw logs are not in the repository; they contain game text.
+
+## 2026-12-10 - first run of the probe (read only)
+
+`gta6-carnames-probe.elf` (commit `f789aa2`), sent to `elfldr` on port 9021, game 33 seconds
+old when it arrived. Run time 26 minutes, the game kept running.
+
+| Question | Answer |
+|---|---|
+| Is this the build that was disassembled? | **Yes.** All six fingerprints, both vtable slots and both call sites as expected. `text_find` was not hooked (VI-Patch not loaded) |
+| The pool of text tables | storage on the heap, stride 16, 2,750 slots, 2,347 of them in use - the number of text tables one language has. **65 hold a loaded table**, 104,062 entries in all |
+| Where are the vehicle names? | In two tables only: slot 964 (36,928 entries, the big interface table) and slot 601 (644 entries) |
+| Are the hashes of the Xbox-derived list right on PS5? | **Yes.** 911 of 951 are there. The 40 missing ones are all labels that were only found by text in the dump (second labels of makes, a few models); their table is not loaded in free roam |
+| Are the texts the expected ones? | 617 yes, 294 no - **because the game is set to German.** German writes the year behind the name (`Hermes (1950)` for `'50 Hermes`, 220 rows) and translates generic names (`Kipplaster` for `Dump`, `MTW` for `APC`, 61 rows) |
+| Are all entries of the plain kind? | No: **31 of our labels have variants** in German (`Tempesta`, `Dubsta`, `Neon`, `Bandito (1977)` ...), presumably grammatical forms. The installer leaves those alone for now |
+| Where do the texts live? | On the heap, all of them |
+| Further labels with one of our names | 63 hashes that the list does not have (`Western Nightblade`, `Pegassi Tempesta` ...). Not added yet |
+| Do two entries share a text, or point into another's? | **No**, for none of 880 |
+| Do a table's texts lie in one block? | **Yes.** 878 of 880 texts are followed directly by the next text; the entries are one block of 16 bytes each, the texts another. So the game does not free a text on its own - a text pointer turned to our memory is not handed to `free` when the table goes |
+| Do tables, entries, texts move while the game runs? | Not in 13 minutes of free roam (300 rounds, 12 sentinels). The one "change" in the log is a slip of the probe (it compared slots in use with tables loaded), fixed since. Missions and cutscenes were not tried |
+| Are the free gaps empty? | Yes: `0x8F6B3B1` (847 bytes) and `0xE7C56D0` (2,352 bytes) all zero, and they stayed zero. The nine smaller bss pieces were not looked at |
+| Cost of reading | About 4 ms per read through the kernel: 37,000 entries took 3.5 minutes. The installer now reads a table's entries and texts in 64 KiB pieces |
+
+What follows from it:
+
+- The generator takes the old texts from the console (`build/console-names.tsv`, the probe's
+  `probe-names.tsv`; not in the repository) and puts a year where the game's language has it:
+  `Challenger (1970)` over `Gauntlet Custom (1969)`.
+- The risk named for the pointer build - the game freeing our memory - is much smaller than
+  feared: texts are not freed one by one.
+- Still open: entries with variants, the 63 further labels, what a mission does to the tables,
+  the nine small bss gaps, and everything about writing.

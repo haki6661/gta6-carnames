@@ -327,7 +327,7 @@ static void step_watch(pid_t pid)
     const int b_used = gap_used(pid, "bss gap ", GAP_BSS, sizeof(bss0), bss0);
 
     int changes = 0, gap_changes = 0, rounds = 0;
-    uint32_t count0 = g_count; int live0 = g_tabs;
+    uint32_t count0 = g_count; int live0 = -1;      /* slots in use; most hold a table that is not loaded */
     for (int sec = 0; sec < WATCH_S; sec += WATCH_STEP_S) {
         sleep(WATCH_STEP_S);
         if (pool_read(pid) != 0) { out("  %4d s: pool not readable - game gone?", sec); break; }
@@ -338,6 +338,7 @@ static void step_watch(pid_t pid)
         const size_t nb = (g_count + 7) / 8;
         if (nb <= sizeof(bits) && rd(pid, g_alive, bits, nb) == 0)
             for (uint32_t i = 0; i < g_count; ++i) live += (bits[i >> 3] >> (i & 7)) & 1;
+        if (live0 < 0) live0 = live;
         if (live != live0 || g_count != count0) {
             out("  %4d s: %d live slots (was %d), pool size %u (was %u)", sec, live, live0, g_count, count0);
             live0 = live; count0 = g_count; ++changes;

@@ -140,6 +140,64 @@ static int pool_prepare(pid_t pid)
 #endif
 }
 
+/* ---------- reading much at once ----------
+ * One read through the kernel costs about 4 ms on the console (measured: 37,000 entries in
+ * 3.5 minutes). A table's entries lie in one block and its texts in another, so the first
+ * look at a table reads whole 64 KiB pieces and answers from them. What is about to be
+ * written is always read again directly. */
+#define BLK      0x10000ULL
+#define BLK_MAX  128                    /* 8 MiB; the largest table needs about 60 */
+static struct { uint64_t base; uint8_t *mem; int bad; } g_blk[BLK_MAX];
+static int g_blks;
+static void blk_reset(void)
+{
+    for (int i = 0; i < g_blks; ++i) free(g_blk[i].mem);
+    g_blks = 0;
+}
+static const uint8_t *blk_get(pid_t pid, uint64_t base)
+{
+    for (int i = 0; i < g_blks; ++i)
+        if (g_blk[i].base == base) return g_blk[i].bad ? NULL : g_blk[i].mem;
+    if (g_blks == BLK_MAX) return NULL;
+    uint8_t *m = malloc(BLK);
+    const int bad = !m || rd(pid, base, m, BLK) != 0;
+    if (bad) { free(m); m = NULL; }
+    g_blk[g_blks].base = base; g_blk[g_blks].mem = m; g_blk[g_blks].bad = bad;
+    ++g_blks;
+    return m;
+}
+/* Like rd, from the pieces where it can. */
+static int crd(pid_t pid, uint64_t addr, void *dst, size_t len)
+{
+    uint8_t *d = dst;
+    while (len) {
+        const uint64_t base = addr & ~(BLK - 1);
+        size_t n = (size_t)(base + BLK - addr);
+        if (n > len) n = len;
+        const uint8_t *m = blk_get(pid, base);
+        if (m) memcpy(d, m + (addr - base), n);
+        else if (rd(pid, addr, d, n) != 0) return -1;
+        addr += n; d += n; len -= n;
+    }
+    return 0;
+}
+/* A plain entry and its text, from the pieces. 0 when it is one and the text was read. */
+static int c_plain(pid_t pid, uint64_t e, uint64_t *text, char *cur, size_t cap)
+{
+    uint64_t raw[2];
+    if (crd(pid, e, raw, sizeof(raw)) != 0 || raw[0] != VT_PLAIN) return -1;
+    *text = raw[1];
+    memset(cur, 0, cap);
+    if (raw[1] < 0x10000) return 1;
+    for (size_t have = 0; have < cap - 1; ) {
+        size_t n = 32; if (n > cap - 1 - have) n = cap - 1 - have;
+        if (crd(pid, raw[1] + have, cur + have, n) != 0) return 1;
+        if (memchr(cur + have, 0, n)) return 0;
+        have += n;
+    }
+    return 1;                           /* no end within the buffer */
+}
+
 /* ---------- one table ---------- */
 
 struct hit { const struct install_row *row; uint64_t entry, text, slot; };
@@ -158,17 +216,20 @@ static int do_table(pid_t pid, const struct table *tab, struct tally *t)
     static struct hit todo[INSTALL_COUNT];
     size_t todos = 0; int ours = 0;
     char cur[TEXT_MAX];
+    blk_reset();
 
     /* 1. look, and journal what is to be written */
     for (size_t n = 0; n < INSTALL_COUNT; ++n) {
         const struct install_row *row = &INSTALL[n];
         const uint64_t e = copy_find(tab, row->hash);
-        struct entry en;
+        struct entry en; memset(&en, 0, sizeof(en));
         if (!e) continue;
         ++ours; ++t->seen;
-        if (entry_read(pid, e, &en) != 0 || en.kind != 0) { ++t->not_plain; continue; }
+        const int pr = c_plain(pid, e, &en.text, cur, sizeof(cur));
+        if (pr < 0) { ++t->not_plain; continue; }
+        en.text_slot = e + PLAIN_TEXT;
         if (row->own && en.text == row->own) { ++t->already; continue; }
-        if (rd_exact(pid, en.text, cur, sizeof(cur)) < 0) { ++t->other; continue; }
+        if (pr > 0) { ++t->other; continue; }
         if (strcmp(cur, row->now) == 0) { ++t->already; continue; }
         if (strcmp(cur, row->was) != 0) { ++t->other; continue; }
         if (row->own && !g_pool_ok) { ++t->no_room; continue; }
@@ -188,6 +249,7 @@ static int do_table(pid_t pid, const struct table *tab, struct tally *t)
         }
         todo[todos++] = (struct hit){row, e, en.text, en.text_slot};
     }
+    blk_reset();
     if (!todos) return ours;
     if (journal_sync() != 0) { t->failed += (int)todos; return ours; }
 

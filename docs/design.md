@@ -100,9 +100,9 @@ nothing is written to disk in the game's folder.
 
 Known gaps, for the console to decide ([measurement-plan.md](measurement-plan.md)):
 
-- **A pointer into the bss gaps may be freed by the game** when it drops a table. VI-Patch
-  turns the same pointer for its radio texts, which suggests the game copes, but it is not
-  measured. That is why the in-place build exists.
+- **A pointer into the bss gaps may be freed by the game** when it drops a table. Measured
+  2026-12-10: a table's texts are one block, not single allocations, so this is unlikely
+  ([console-results.md](console-results.md)). Not yet tried by writing.
 - Writing happens without the game's text lock (`0xE76B330`). A reader can see a half-written
   text for one frame; whether anything worse can happen is not known.
 - Entries with variants are left alone.

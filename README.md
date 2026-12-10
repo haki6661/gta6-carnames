@@ -7,7 +7,7 @@ Real make and model names instead of the invented ones, for **GTA 6** on a jailb
 |---|---|
 | Game version | **01.002.001** (`PPSA38500`) - all addresses are fixed, other versions do not work |
 | Console | PS5 with jailbreak and `elfldr` (port 9021) |
-| Status | 10.12.2026 - **nothing was run on a console yet.** There is a name list, a generator for the replacement table, a payload that only reads, and an installer with undo that has only been tested on the PC against a fake game |
+| Status | 10.12.2026 - **the read-only probe has run on a console ([results](docs/console-results.md)); nothing has been written to a game yet.** There is a name list, a generator for the replacement table, a payload that only reads, and an installer with undo that has only been tested on the PC against a fake game |
 
 ## Where it stands
 
@@ -25,7 +25,7 @@ the entries and rewrites their text, checks before every write that the entry ho
 it expects, and keeps a journal so it can undo. Other projects change text on this console the
 same way. An XML patch is possible only as a much smaller thing (about twenty makes).
 
-**Written, not yet run on a console:** the installer, an in-place-only variant of it for the
+**Written, not yet run on a console** (the probe has, see [docs/console-results.md](docs/console-results.md))**:** the installer, an in-place-only variant of it for the
 first try, and the undo ([docs/design.md](docs/design.md#the-installer)). Nothing in this
 repository has touched a running game so far.
 
@@ -65,7 +65,8 @@ tests/run.sh                                    # probe, installer and undo agai
 
 `--level medium` is the default: names that two independent sources agree on, plus the
 plausible ones. `high` takes only the former, `low` everything. `--mismatch skip|keep|prefix` says what happens to a car
-whose real brand is not the one chosen for its make; see the design. `--common-words keep`
+whose real brand is not the one chosen for its make; see the design. `--console <probe-names.tsv>` fits
+the old texts to what a console really has (another game language); `--common-words keep`
 also replaces labels that were only found by their text when that text is an ordinary word.
 
 To recompute the hashes after changing the data:
