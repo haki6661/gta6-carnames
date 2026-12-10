@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
+/* SPDX-License-Identifier: MIT
  *
  * The addresses of GTA 6 01.002.001 this project uses. No SDK header, no code: the payloads
  * get it through common.h, the host test (tests/) directly.

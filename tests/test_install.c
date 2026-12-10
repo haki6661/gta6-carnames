@@ -100,6 +100,9 @@ static int bss_dirty(void)
 
 int main(void)
 {
+    /* The fake game speaks the language of the last table; the checks below read that table
+     * before the installer has chosen. */
+    const struct edition *spoken = g_ed = &EDITIONS[EDITION_COUNT - 1];
     fake_game();
     remove(JOURNAL); remove(JOURNAL ".old"); remove(JOURNAL ".done"); remove(RUNNING); remove(STOPFILE);
 
@@ -128,6 +131,8 @@ int main(void)
     printf("---- 1. install ----\n");
     int rc = install_main();
     count(&now, &was, &own_ok, -1);
+    check(EDITION_COUNT == 2 && g_ed == spoken, "of two language tables the installer took the one the game speaks");
+    g_ed = spoken;
     snprintf(line, sizeof(line), "installer returned 0, all %d ordinary rows show the new text (%d do)", total, now);
     check(rc == 0 && now == total, line);
     snprintf(line, sizeof(line), "all %d longer texts are reached by a pointer into the bss gaps (%d are)", own_rows, own_ok);

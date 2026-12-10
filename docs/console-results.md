@@ -134,3 +134,20 @@ After that the car-names installer has logged nothing new: no write failed, noth
 written again. The two use different memory - the blinker a text cave and
 `0xE7C5520`-`0xE7C5540`, the car names heap texts and the bss pieces of `addresses.h`.
 Whether both do their job on screen at the same time is Henk's to see.
+
+## 2026-12-10 - the game switched to English, and one payload for both languages
+
+Henk changed the game's language to English while the German build was resident.
+
+- **The game dropped and reloaded all its text tables with 468 of our pointers turned into
+  the bss gaps, and kept running.** That was the open risk of the pointer build.
+- The German build then wrote what still fitted: 595 names whose text is the same in both
+  languages; 245 had another text, the 114 rows for variants found plain entries.
+- Undo: 586 restored, the rest "no longer ours" (their tables were gone), 0 failed.
+- The English build, never run before: **805 names written, 9 with another text, 0 failed.**
+- A steady pass of that build took about 26 seconds - reading through the kernel runs at
+  roughly 100 KB per second, and each pass read the two big tables again. Since then a table
+  that has not moved is checked by three of its texts only.
+- One payload with both tables (`gta6-carnames.elf`): at the first table with our labels it
+  counted 572 fitting rows for English and 443 for German, took the English table, and wrote
+  805 names, 0 failed.

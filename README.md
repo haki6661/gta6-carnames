@@ -15,17 +15,18 @@ Take the files from the [releases page](https://github.com/haki6661/gta6-carname
 
 | File | For |
 |---|---|
-| `gta6-carnames-de.elf` | a game set to **German**. This is the build that ran on a console |
-| `gta6-carnames-en.elf` | a game set to **English**. Built from the same list, **never run on a console** |
+| `gta6-carnames.elf` | the mod. Holds a table for **English** and one for **German** and takes the one that fits the running game |
 | `gta6-carnames-undo.elf` | takes every change back |
 | `gta6-carnames-probe.elf` | changes nothing; checks the game and writes a report (for another language, or when something does not work) |
 
 1. **Save your game.** The mod writes into a running game.
 2. Start GTA 6, load your save, and wait two minutes - a freshly started game is left alone.
 3. Send the file to the PS5, port 9021, with whatever you send payloads with:
-   `nc <PS5-IP> 9021 < gta6-carnames-de.elf`
+   `nc <PS5-IP> 9021 < gta6-carnames.elf`
 4. After about a minute a notification says how many names were written. The payload stays
    loaded and looks every few seconds for text the game has loaded since.
+
+After changing the game's language: send the undo, then the mod again.
 
 To go back: send `gta6-carnames-undo.elf`, or restart the game. Nothing is written to disk
 in the game's folder, so **after every start of the game the payload has to be sent again.**
@@ -36,7 +37,7 @@ What you need, and what was tested:
 |---|---|---|
 | Game | GTA 6 **01.002.001** (`PPSA38500`). The payload checks the code it relies on and writes nothing into any other build | the B6 backport of 01.002.001 |
 | Firmware | any on which your jailbreak runs `elfldr` and the game above - the mod itself knows nothing about the firmware | **9.60 only** |
-| Language | German or English. In another language most texts differ and are left alone | German |
+| Language | German or English. In another language most texts differ and are left alone | both, on the same console |
 | Other mods | - | loads beside [gta6-blinker](https://github.com/haki6661/gta6-blinker). VI-Patch and CheatRunner: not tried |
 
 Known limits: about 20 vehicles whose real brand is not the brand of their make keep their
@@ -129,7 +130,29 @@ vehicle manufacturer. The names of real makes and models belong to their owners 
 here only to say which real vehicle a fictional one resembles. No game files and no game text
 are part of this repository.
 
+## Reuse it - gladly
+
+**Build this in wherever you like.** Into your own trainer, a mod menu, a bigger mod
+collection, rewritten or in pieces. The name list, the label hashes, the layout of the game's
+text tables and the way to change a text without code in the game are here to be copied -
+finding them out was the work, not the copying.
+
+**A mention would be nice.** No obligation, no form; one line in the readme or in the credits
+is enough. A pointer back to this project helps the next person who looks for the same thing.
+
+So that this holds legally and is not only meant kindly, the parts you would build in are
+under **MIT**:
+
+| Part | Licence | What it means |
+|---|---|---|
+| [`data/`](data) - the name list, the short names, the common words | **MIT** ([LICENSE.MIT](LICENSE.MIT)) | take the list into anything, closed or open |
+| [`tools/carnames.py`](tools/carnames.py), [`payload/addresses.h`](payload/addresses.h), [`payload/tables.h`](payload/tables.h) | **MIT** | the generator, the addresses, and reading the game's text tables. They include no foreign header |
+| The findings: addresses, table layout, entry classes, label names | **free** | facts cannot be licensed |
+| `payload/install.c`, `undo.c`, `probe.c`, `common.h`, `journal.h`, `tests/` | **GPL-3.0-or-later** ([LICENSE](LICENSE)) | the payloads. They include `<ps5/kernel.h>` of the ps5-payload-dev SDK, which is GPL-3 itself. Whoever copies this part inherits the GPL; whoever takes the list or the knowledge does not |
+
+The name list itself rests on public lists by others; their sources are named row by row in
+`data/vehicles.csv` and in [data/README.md](data/README.md).
+
 ## Licence
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). The payloads include headers of the ps5-payload-sdk,
-which is under the same licence.
+Two licences, by part - see the table above.

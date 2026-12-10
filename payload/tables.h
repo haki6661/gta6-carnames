@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
+/* SPDX-License-Identifier: MIT
  *
  * Reading the game's text tables: pool, tables, lookup, entries. Shared by the probe and the
  * installer. Reads only (through rd of common.h); nothing here writes.
