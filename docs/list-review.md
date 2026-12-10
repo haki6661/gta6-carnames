@@ -331,3 +331,47 @@ weakness is not wrong cars but rows that are not GTA VI models and makes carried
 - Guessed joins without a Model-ID source: rows 107 (`willard`), 209 (`mobilityscooter` – the new file
   made the same choice), 262 (`calder`), 269 (`voyager`), 153 (`swamp`), 277 (`lurepredator`).
 - Not checked at all: every `medium`/`high` row outside the sample and outside section 2.3 (about 230 rows).
+
+## Second round: more sources, older games (2026-12-10)
+
+Asked for: other sources for the vehicles that were skipped because their real brand is not
+the brand of their make (39), and for the rows without a real vehicle (27). Looked at the
+pages of the same-named vehicles of GTA IV, GTA V and GTA Online.
+
+Read as pages: grandtheftwiki.com (an older wiki of its own, up to GTA V), the older-game
+sections and the make pages of gta.wiki, gtaintel.com, gtaboss.gg, supercarblondie, games.gg,
+retrogems.fr. Not readable: gta.fandom.com (HTTP 402) and gtabase.com (HTTP 403), so GTABase
+only as search snippets. gtaboss often words things like GTABase and may not be independent;
+retrogems.fr mislabels makes and counts for little.
+
+Skipped vehicles (39): 23 confirmed, 8 refined, 5 contradicted, 3 with no further source
+(Aphid, Shasa, '32 Golfer). Changed in `vehicles.csv`:
+
+- Primo: Cadillac Seville (1992-97), was Pontiac Bonneville; no source read names the Bonneville.
+- Verus: Honda FourTrax Rancher, was Polaris Sportsman.
+- Mallard: Zivko Edge 540, was Extra EA-300 (only the wings).
+- Manchez: down to `low`; "KTM 500cc" is GTABase only.
+- Schafter V12: Mercedes-Benz S 65 AMG (W221), was Brabus E V12.
+- Bogan: Dodge Stratus, was its twin Chrysler Sebring. '98 Feroci: Toyota Aristo, was its twin Lexus GS 300.
+- Police Riot: Lenco BearCat, was BEAR. Intruder: Infiniti Q45 (2002-06).
+- Written under the make's brand, the model unchanged: Buzzard (Boeing AH-6), Duster
+  (Boeing Stearman 75), Bison 1800/3800 (Dodge Ram), Schutzen (Mercedes-Benz Maybach Vision 6),
+  '80 Yankee (International S-Series).
+
+Rows without a real vehicle (27): 15 found, 12 not found or generic objects. High: Blade 500
+(Skater 388), '95 Bison (Dodge Ram 1994-2001), Scorcher (Saracen Zen), Ridgway (T17E1
+Staghound), Furrow TC 2350 (New Holland TS6), '70 Reclaimer (Ford F-Series 1973-79), Bus (New
+Flyer Xcelsior XN40), AML 205 (GE Genesis), AML C2 (Amtrak Viewliner). Medium, taken from the
+older games' vehicle: Aerobike, APC, Lifta, Tao (sources conflict), Freight Train. Still
+nothing: '77 Bandito, Pontoon, Sprayer, Spreader, Wheelchair, BMX, Cruiser, Crusher (a bicycle,
+not a motorcycle), Pulsebike, DZY 200, DZY 80, TR5000.
+
+Makes: Albany = Cadillac is documented since GTA IV (now `high`); Brute = GMC, Maibatsu =
+Mitsubishi, Willard = Buick, Bottcher = Boeing, Stanley = New Holland, AmLoco = Amtrak and
+Blade = Skater are `medium`. Calder gets no brand: its six boats come from five yards.
+Nagasaki is Kawasaki in the older games, but its GTA VI vehicles are mostly Yamahas; left at
+Yamaha, `low`.
+
+26 vehicles stay skipped: their real brand really is another one than their make's (a Buick
+and a Mercury under Albany, golf carts and an Isuzu under Maibatsu, a Shelby under Declasse).
+Every changed row says so in `notes`, starting with "More sources 2026-12-10".

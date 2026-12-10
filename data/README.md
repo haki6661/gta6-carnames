@@ -11,8 +11,8 @@ it is: a count of sources that agree, not a measurement.
 
 | File | Rows | What |
 |---|---|---|
-| `vehicles.csv` | 301, one per vehicle model of the game | the real vehicle, and the model's label hashes. 127 `high`, 135 `medium`, 39 `low`; 262 have a real model |
-| `makes.csv` | 76, one per make of the game | the real brand chosen for the make, and the make's label hashes. 17 `high`, 32 `medium`, 27 `low`; 57 have a brand |
+| `vehicles.csv` | 301, one per vehicle model of the game | the real vehicle, and the model's label hashes. 140 `high`, 135 `medium`, 26 `low`; 276 have a real model |
+| `makes.csv` | 76, one per make of the game | the real brand chosen for the make, and the make's label hashes. 22 `high`, 35 `medium`, 19 `low`; 60 have a brand |
 | `unmatched.csv` | 54 rows of the source list that match no model of the game | police, taxi and custom variants, names from GTA V and Online, second rows for a model that already has one. Kept for reference, not used by anything |
 
 All three: UTF-8, LF, one header row, comma separated, fields with commas or quotes quoted.
