@@ -42,7 +42,7 @@ format other projects publish for Payload Manager; it has not been tried on a co
 https://raw.githubusercontent.com/haki6661/gta6-carnames/master/payloads.json
 ```
 
-After changing the game's language: send the undo, then the mod again.
+Since v0.2.1 the mod notices a change of the game's language and takes the other table (tested on the PC only so far). If names are missing afterwards: send the undo, then the mod again.
 
 To go back: send `gta6-carnames-undo.elf`, or restart the game. Nothing is written to disk
 in the game's folder, so **after every start of the game the payload has to be sent again.**
